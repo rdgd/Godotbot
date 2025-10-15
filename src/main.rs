@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use flate2::read::GzDecoder;
 use tar::{Archive, Entry};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::io::{Write, self, BufReader, Read, copy};
 
 #[derive(Debug)]
@@ -107,7 +107,19 @@ impl Package {
         let file = fs::File::open(self.mk_filename())?;
         let tar_gz = GzDecoder::new(file);
         let mut archive = Archive::new(tar_gz);
-        archive.unpack(self.mk_dirname())?;
+
+        let dest = PathBuf::from(self.mk_dirname());
+
+        for entry_result in archive.entries()? {
+            let mut entry = entry_result?;
+            let entry_path = entry.path()?;
+
+            // Strip the first component (the root directory from GitHub's archive)
+            let stripped_path = entry_path.components().skip(1).collect::<PathBuf>();
+            let full_path = dest.join(stripped_path);
+            entry.unpack(&full_path)?;
+        }
+
         Ok(())
     }
 }
