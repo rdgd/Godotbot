@@ -42,19 +42,19 @@ fn parse_args <T: Iterator>(a: T) -> std::result::Result<Vec<String>, CLIParseEr
     Ok(args)
 }
 
-fn full_toml_path () -> String {
-    format!("{}/bot.toml", env::current_dir().unwrap().display())
+fn full_botfile_path () -> String {
+    format!("{}/Botfile", env::current_dir().unwrap().display())
 }
 
 fn init() {
-   let f = fs::exists(full_toml_path()).unwrap();
+   let f = fs::exists(full_botfile_path()).unwrap();
    if f {
-       println!("bot.toml detected. nothing to do. goodbye!");
+       println!("Botfile detected. nothing to do. goodbye!");
    } else {
-       println!("NOT DETECTED. need to create the file");
+       println!("NOT DETECTED. need to create the Botfile");
        let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
-       let mut file = fs::File::create("bot.toml")
-           .expect("Something went wrong creating the bot.toml file");
+       let mut file = fs::File::create("Botfile")
+           .expect("Something went wrong creating the Botfile");
        file.write_all(content.as_bytes()).expect("couldn't write to the created file")
    }
 }
@@ -86,7 +86,7 @@ impl Package {
     }
 
     fn mk_filename (&self) -> String {
-        format!("{}/{}.tar.gz", mk_addons_path(), self.name)
+        format!("{}/{}-{}-{}.tar.gz", mk_cache_path(), self.author, self.name, self.version)
     }
 
     fn mk_dirname (&self) -> String {
@@ -94,12 +94,22 @@ impl Package {
     }
 
     fn download(&self) -> io::Result<()> {
+        let filename = self.mk_filename();
+
+        // Check if already in cache
+        if Path::new(&filename).exists() {
+            println!("Found {}-{}-{} in cache, skipping download", self.author, self.name, self.version);
+            return Ok(());
+        }
+
+        println!("Downloading {}/{} {}...", self.author, self.name, self.version);
         let mut response = reqwest::blocking::get(self.mk_url())
             .unwrap()
             .error_for_status()
             .unwrap();
-        let mut file = fs::File::create(self.mk_filename())?;
+        let mut file = fs::File::create(&filename)?;
         copy(&mut response, &mut file)?;
+        println!("Downloaded to cache");
         Ok(())
     }
 
@@ -120,6 +130,7 @@ impl Package {
             entry.unpack(&full_path)?;
         }
 
+        // Keep the tar.gz in cache for future use
         Ok(())
     }
 }
@@ -128,8 +139,13 @@ fn mk_addons_path() -> String {
     format!("{}/addons", env::current_dir().unwrap().display())
 }
 
+fn mk_cache_path() -> String {
+    let home = env::var("HOME").expect("HOME environment variable not set");
+    format!("{}/.bot/cache", home)
+}
+
 fn install() {
-  let conf = fs::read_to_string(full_toml_path()).unwrap();
+  let conf = fs::read_to_string(full_botfile_path()).unwrap();
   let lines = conf.lines();
   let mut in_section = false;
   let mut packages = vec![];
@@ -146,9 +162,17 @@ fn install() {
           packages.push(Package::from_str(l));
       }
   }
+  // Ensure cache directory exists
+  let cache_path_str = mk_cache_path();
+  let cache_path = Path::new(&cache_path_str);
+  if !cache_path.exists() {
+      println!("Creating cache directory at {}...", cache_path.display());
+      fs::create_dir_all(cache_path).expect("Failed to create cache directory");
+  }
+
   //check for addons dir, create if not exists
   let addons_path_str = format!("{}/addons", env::current_dir().unwrap().display());
-  let addons_path = Path::new(&addons_path_str); 
+  let addons_path = Path::new(&addons_path_str);
   if addons_path.exists() {
       if addons_path.is_file() {
           panic!("Can't unpack dependencies because you have a file named addons in the root of your project. addons should be a directory!");

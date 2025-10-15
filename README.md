@@ -15,14 +15,14 @@ Two options:
 2. Clone the repo and build it yourself. `cargo build` and put it somewhere on your `$PATH` 
 
 # How to use
-Bot uses a bot.toml file to define dependencies. Right now `[deps]` is the only section. In this section, dependencies are defined by a key (string of "github-username/github-project-name") with a value of a release tag.
+Bot uses a Botfile file to define dependencies. Right now `[deps]` is the only section. In this section, dependencies are defined by a key (string of "github-username/github-project-name") with a value of a release tag.
 
-1. Create a `bot.toml` file manually or use the command `bot new`
-2. Add your dependencies to the `bot.toml` file manually or use the command `bot add ${author/project} ${version}`
+1. Create a `Botfile` file manually or use the command `bot new`
+2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${author/project} ${version}`
 3. Run command `bot install`
 
 # Example
-```toml
+```
 [deps]
 ghuser/project = "v0.1.0"
 ghuser/project = "name-of-tag"
