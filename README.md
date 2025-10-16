@@ -9,15 +9,16 @@ Your friendly helper robot for Godot projects - a CLI for managing Godot depende
   - [From Source](#from-source)
 - [How to Use](#how-to-use)
   - [Example Botfile](#example-botfile)
-- [Features](#features)
-  - [Lockfile](#lockfile)
   - [Private Repositories](#private-repositories)
   - [Man Page](#man-page)
-  - [Recommended .gitignore](#recommended-gitignore)
-- [Motivation](#motivation)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
-
+- [Commands](#commands)
+  - [Basic Commands](#basic-commands)
+  - [Configuration Commands](#configuration-commands)
+  - [Utility Commands](#utility-commands)
+  - [Environment Variables](#environment-variables)
+- [Features](#features)
+  - [Lockfile](#lockfile)
+- [Recommended .gitignore](#recommended-gitignore)
 ---
 
 ## Overview
@@ -85,17 +86,6 @@ ramokz/phantom-camera = "v0.7.0"
 
 The `[package]` section is non-functional at the moment. Optional.
 
----
-
-# Features
-
-## Lockfile
-After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
-- Records the exact versions of all installed dependencies
-- Should be committed to version control for reproducible builds
-- Is automatically updated on each install
-
-
 ## Private Repositories
 Bot supports private GitHub repositories using Personal Access Tokens (PAT).
 
@@ -132,16 +122,162 @@ bot install
 The token is stored securely in `~/.bot/config`. Environment variables take precedence over config file.
 
 ## Man Page
-The man page is embedded in the binary! After installation:
+
+The man page is embedded in the binary! If you followed all the installation instructions above, including `bot install-completions` then you can run the command:
+
 ```bash
 man bot
 ```
 
-The man page includes:
-- Complete command reference
-- Configuration options
-- Botfile format specification
-- Examples and best practices 
+---
+
+# Commands
+
+## Basic Commands
+
+### `bot init`
+Create a new `Botfile` in the current directory.
+
+```bash
+bot init
+```
+
+Creates a template Botfile with the following structure:
+```toml
+[package]
+name = "my-project"
+version = "0.1.0"
+
+[deps]
+```
+
+### `bot add <author/project> <version>`
+Add a dependency to the Botfile (or update existing version).
+
+**Arguments:**
+- `<author/project>` - GitHub repository in format `author/project`
+- `<version>` - Git tag version (e.g., `v1.0.0`, `v2.0`)
+
+**Examples:**
+```bash
+bot add dialogic-godot/dialogic v2.0
+bot add ramokz/phantom-camera v0.7.0
+```
+
+**Behavior:**
+- Creates Botfile if it doesn't exist
+- Updates existing dependency versions
+- Validates package format (must contain `/`)
+
+### `bot install`
+Download and install all dependencies from the Botfile.
+
+```bash
+bot install
+
+# With private repository access
+GITHUB_TOKEN=ghp_xxx bot install
+```
+
+**What it does:**
+- Reads dependencies from `[deps]` section in Botfile
+- Creates `addons/` directory in project root
+- Downloads packages from GitHub releases (as tar.gz)
+- Uses cache (`~/.bot/cache`) for faster re-installs
+- Generates `Botfile.lock` with exact versions
+- Shows download progress with ETA
+
+## Configuration Commands
+
+### `bot config set <key> <value>`
+Set configuration values.
+
+**Supported Keys:**
+- `github-token` - Personal Access Token for private repositories
+
+**Example:**
+```bash
+bot config set github-token ghp_xxxxxxxxxxxx
+```
+
+**Config Location:** `~/.bot/config`
+
+### `bot config get <key>`
+Retrieve configuration values.
+
+**Example:**
+```bash
+bot config get github-token
+# Output: github-token = ghp_...xxxx (masked)
+```
+
+**Note:** Sensitive values (like `github-token`) are masked in output, showing only the first and last 4 characters.
+
+## Utility Commands
+
+### `bot clean`
+Clear the global package cache.
+
+```bash
+bot clean
+```
+
+**Cache Location:** `~/.bot/cache`
+
+Removes the entire cache directory to free disk space. The cache stores packages as `{author}-{project}-{version}.tar.gz`.
+
+### `bot install-completions`
+Install man page and shell completions.
+
+```bash
+sudo bot install-completions
+```
+
+**Requires:** sudo privileges
+
+**Installs:**
+- Man page to `/usr/local/share/man/man1/bot.1`
+- Shell auto-completion support
+- Updates man database
+
+After installation, you can access the man page with `man bot`.
+
+### `bot help`
+Display help information.
+
+```bash
+bot help
+# or simply
+bot
+```
+
+Shows available commands, usage examples, and ASCII art banner.
+
+## Environment Variables
+
+### `GITHUB_TOKEN`
+GitHub Personal Access Token for accessing private repositories.
+
+```bash
+# Use for a single command
+GITHUB_TOKEN=ghp_xxx bot install
+
+# Or export for entire session
+export GITHUB_TOKEN=ghp_xxx
+bot install
+```
+
+**Note:** Environment variable takes precedence over config file value.
+
+---
+
+# Features
+
+## Lockfile
+After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
+- Records the exact versions of all installed dependencies
+- Should be committed to version control for reproducible builds
+- Is automatically updated on each install
 
 
 ## Recommended .gitignore
