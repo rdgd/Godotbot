@@ -112,9 +112,7 @@ fn config_get(key: &str) {
     }
 }
 
-pub fn configure() {
-    let args: Vec<String> = env::args().collect();
-
+pub fn configure(args: Vec<String>) {
     if args.len() < 3 {
         eprintln!("✗ Error: 'config' command requires a subcommand");
         eprintln!("  Usage: bot config set <key> <value>");
