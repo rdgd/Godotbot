@@ -54,16 +54,38 @@ The man page includes:
 - Examples and best practices 
 
 # How to use
-Bot uses a Botfile file to define dependencies. Right now `[deps]` is the only section. In this section, dependencies are defined by a key (string of "github-username/github-project-name") with a value of a release tag.
+Bot uses a `Botfile` to define dependencies. Right now `[deps]` is the only required section. In this section, dependencies are defined by a key `github-username/repo-name` with a value of a valid github tag.
 
-1. Create a `Botfile` file manually or use the command `bot init`
-2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${author/project} ${version}`
+1. Run command `bot init` or create a `Botfile` in the root of your project.
+2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${github-username/repo-name} ${valid-tag}`
 3. Run command `bot install`
 
-# Private Repositories
+In the `[deps]` section, the keys are `github-username/repo-name` and the values are any valid tag.
+
+## Example `Botfile`
+```
+[package]
+name = "my-project"
+version = "0.1.0"
+
+[deps]
+dialogic-godot/dialogic = "v2.0"
+ramokz/phantom-camera = "v0.7.0"
+```
+
+The `[package]` section is non-functional at the moment. Optional.
+
+# Lockfile
+After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
+- Records the exact versions of all installed dependencies
+- Should be committed to version control for reproducible builds
+- Is automatically updated on each install
+
+
+## Private Repositories
 Bot supports private GitHub repositories using Personal Access Tokens (PAT).
 
-## Setup Authentication
+### Setup Authentication
 
 **Option 1: Config File (Recommended)**
 ```bash
@@ -94,31 +116,6 @@ bot install
 6. Configure bot: `bot config set github-token ghp_YOUR_TOKEN`
 
 The token is stored securely in `~/.bot/config`. Environment variables take precedence over config file.
-
-# Usage
-
-`bot init` or create a `Botfile` in the root of your project.
-
-The `[package]` section is non-functional at the moment. Optional.
-In the `[deps]` section, the keys are `github-username/repo-name` and the values are any valid tag.
-
-```
-[package]
-name = "my-project"
-version = "0.1.0"
-
-[deps]
-dialogic-godot/dialogic = "v2.0"
-ramokz/phantom-camera = "v0.7.0"
-```
-
-
-# Lockfile
-After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
-- Records the exact versions of all installed dependencies
-- Should be committed to version control for reproducible builds
-- Is automatically updated on each install
-
 # Recommended .gitignore
 ```
 addons/          # Don't commit installed dependencies
