@@ -41,18 +41,6 @@ sudo cp target/release/bot /usr/local/bin/
 sudo bot install-completions
 ```
 
-## Man Page
-The man page is embedded in the binary! After installation:
-```bash
-man bot
-```
-
-The man page includes:
-- Complete command reference
-- Configuration options
-- Botfile format specification
-- Examples and best practices 
-
 # How to use
 Bot uses a `Botfile` to define dependencies. Right now `[deps]` is the only required section. In this section, dependencies are defined by a key `github-username/repo-name` with a value of a valid github tag.
 
@@ -116,6 +104,20 @@ bot install
 6. Configure bot: `bot config set github-token ghp_YOUR_TOKEN`
 
 The token is stored securely in `~/.bot/config`. Environment variables take precedence over config file.
+
+## Man Page
+The man page is embedded in the binary! After installation:
+```bash
+man bot
+```
+
+The man page includes:
+- Complete command reference
+- Configuration options
+- Botfile format specification
+- Examples and best practices 
+
+
 # Recommended .gitignore
 ```
 addons/          # Don't commit installed dependencies
