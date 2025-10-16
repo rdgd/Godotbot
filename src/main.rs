@@ -33,6 +33,19 @@ fn help() -> String {
   "You must pass an argument".to_string()
 }
 
+fn print_banner() {
+    println!(r#"
+ ________  ________  _________   
+|\   __  \|\   __  \|\___   ___\ 
+\ \  \|\ /\ \  \|\  \|___ \  \_| 
+ \ \   __  \ \  \\\  \   \ \  \  
+  \ \  \|\  \ \  \\\  \   \ \  \ 
+   \ \_______\ \_______\   \ \__\
+    \|_______|\|_______|    \|__|
+
+                                            "#);
+}
+
 fn parse_args <T: Iterator>(a: T) -> std::result::Result<Vec<String>, CLIParseError> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 1 {
@@ -195,6 +208,8 @@ fn install() {
 
 fn add() {}
 fn main() {
+    print_banner();
+
     let args = parse_args(env::args())
         .unwrap_or_else(|err| {
             panic!("{:?} \n\r {}", err, help());
