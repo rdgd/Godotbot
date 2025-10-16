@@ -17,8 +17,7 @@ A CLI for managing Godot packages. It's your friendly helper robot for Godot pro
   - [Utility Commands](#utility-commands)
   - [Environment Variables](#environment-variables)
 - [Features](#features)
-  - [Lockfile](#lockfile)
-- [Recommended .gitignore](#recommended-gitignore)
+  - [Recommended .gitignore](#recommended-gitignore)
 ---
 
 ## Overview
@@ -183,7 +182,6 @@ GITHUB_TOKEN=ghp_xxx bot install
 - Creates `addons/` directory in project root
 - Downloads packages from GitHub releases (as tar.gz)
 - Uses cache (`~/.bot/cache`) for faster re-installs
-- Generates `Botfile.lock` with exact versions
 - Shows download progress with ETA
 
 ## Configuration Commands
@@ -266,18 +264,9 @@ bot install
 
 ---
 
-# Features
-
-## Lockfile
-After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
-- Records the exact versions of all installed dependencies
-- Should be committed to version control for reproducible builds
-- Is automatically updated on each install
-
-
-## Recommended .gitignore
+# Recommended .gitignore
 ```
 addons/          # Don't commit installed dependencies
 ```
 
-**Do commit:** `Botfile` and `Botfile.lock`
+**Do commit:** `Botfile`
