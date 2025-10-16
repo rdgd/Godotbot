@@ -1,7 +1,29 @@
-# Overview
+# Godotbot
+
+Your friendly helper robot for Godot projects - a CLI for managing Godot dependencies.
+
+## Table of Contents
+- [Overview](#overview)
+- [Installation](#installation)
+  - [From Binary Release](#from-binary-release-recommended)
+  - [From Source](#from-source)
+- [How to Use](#how-to-use)
+  - [Example Botfile](#example-botfile)
+- [Features](#features)
+  - [Lockfile](#lockfile)
+  - [Private Repositories](#private-repositories)
+  - [Man Page](#man-page)
+  - [Recommended .gitignore](#recommended-gitignore)
+- [Motivation](#motivation)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+
+---
+
+## Overview
 Godotbot is your friendly helper robot for Godot projects; a CLI for managing Godot dependencies.
 
-## How it works
+### How it works
 Given a github author, project, and release tag, it will download and unzip the contents into your project's `addons/` folder. See the Usage section below for more.
 
 # Installation
@@ -63,7 +85,11 @@ ramokz/phantom-camera = "v0.7.0"
 
 The `[package]` section is non-functional at the moment. Optional.
 
-# Lockfile
+---
+
+# Features
+
+## Lockfile
 After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
 - Records the exact versions of all installed dependencies
 - Should be committed to version control for reproducible builds
@@ -118,7 +144,7 @@ The man page includes:
 - Examples and best practices 
 
 
-# Recommended .gitignore
+## Recommended .gitignore
 ```
 addons/          # Don't commit installed dependencies
 ```
