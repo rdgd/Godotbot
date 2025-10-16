@@ -1,6 +1,0 @@
-[package]
-name = "my-project"
-version = "0.1.0"
-
-[deps]
-rdgd/twly = "v4.0.4"
