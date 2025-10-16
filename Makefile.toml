@@ -1,0 +1,90 @@
+[config]
+default_to_workspace = false
+skip_core_tasks = true
+
+[tasks.default]
+description = "Show available tasks"
+script = ["cargo make --list-all-steps"]
+
+[tasks.setup]
+description = "Dev environment setup"
+script = [
+  "cargo install cargo-watch 2>/dev/null || true",
+  "cargo install cargo-audit 2>/dev/null || true",
+  "cargo install cargo-outdated 2>/dev/null || true",
+  "cargo make install-hooks",
+  "cargo build",
+  "cargo test",
+]
+
+[tasks.install-hooks]
+description = "Install git hooks"
+script = [
+  "git config core.hooksPath .githooks",
+  "chmod +x .githooks/*",
+]
+
+[tasks.test]
+description = "All tests"
+script = [
+  "cargo test --all-features"
+]
+
+[tasks.test-e2e]
+description = "All E2E tests"
+script = [
+  "cargo test --test '*' --verbose"
+]
+
+[tasks.test-unit]
+description = "All unit tests"
+script = [
+  "cargo test --bins --verbose"
+]
+
+[tasks.test-watch]
+description = "Run tests in watch mode"
+install_crate = { crate_name = "cargo-watch", binary = "cargo-watch", test_arg = "--version" }
+command = "cargo"
+args = ["watch", "-x", "test"]
+
+[tasks.check]
+description = "Pre-commit checks"
+script = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --all-targets --all-features -- -D warnings",
+  "cargo test --all-features",
+]
+
+[tasks.ci]
+description = "Full CI checks"
+script = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --all-targets --all-features -- -D warnings",
+  "cargo test --bins --verbose",
+  "cargo test --test '*' --verbose",
+  "cargo build --release --verbose",
+]
+
+[tasks.release-check]
+description = "Pre-release checks"
+install_crate = { crate_name = "cargo-audit", binary = "cargo-audit", test_arg = "--version" }
+script = [
+  "cargo make ci",
+  "cargo audit",
+]
+
+[tasks.bump-ver]
+description = "Bump version (usage: cargo make bump-ver -- <major|minor|patch|M|m|p>)"
+script_runner = "bash"
+script = [
+  '''
+  VERSION_TYPE="${CARGO_MAKE_TASK_ARGS}"
+  if [ -z "$VERSION_TYPE" ]; then
+    echo "Error: Version type required (major|minor|patch|M|m|p)"
+    echo "Usage: cargo make bump-ver -- <major|minor|patch|M|m|p>"
+    exit 1
+  fi
+  ./scripts/bump-version.sh $VERSION_TYPE
+  '''
+]

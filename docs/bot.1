@@ -1,0 +1,213 @@
+.TH BOT 1 "October 2025" "Bot 0.0.11" "User Commands"
+.SH NAME
+bot \- Godot package manager for managing GitHub-based addons
+.SH SYNOPSIS
+.B bot
+[\fB\-v\fR|\fB\-q\fR] [\fIcommand\fR] [\fIoptions\fR]
+.SH DESCRIPTION
+.B bot
+(GODOBOT) is a package manager for Godot Engine projects that downloads and
+installs addons from GitHub releases. It manages dependencies via a Botfile
+manifest, resolves transitive dependencies, detects version conflicts, and
+maintains a global cache for efficient re-installs.
+.SH COMMANDS
+.TP
+.B init
+Create a new Botfile in the current directory.
+.TP
+.B add <author/project> <version>
+Add a dependency to the Botfile. The version should be a git tag (e.g., v1.0.0).
+.TP
+.B install
+Download and install all dependencies listed in the Botfile. Resolves transitive
+dependencies automatically, downloads packages in parallel, and uses cache at
+~/.bot/cache for faster subsequent installs. Skips nested addons/ and .godot/
+directories during extraction.
+.TP
+.B list
+Display all dependencies from the Botfile with their installation status.
+.TP
+.B remove <author/project> [\-\-keep]
+Remove a dependency from the Botfile. By default also deletes the addon files.
+Use --keep flag to preserve installed files.
+.TP
+.B verify
+Verify that all Botfile dependencies exist on GitHub and can be downloaded.
+Useful for CI/CD validation.
+.TP
+.B outdated
+Check for newer versions of dependencies by querying GitHub releases API.
+Shows which packages have updates available.
+.TP
+.B update [author/project...]
+Update dependencies to their latest GitHub releases. Updates the Botfile but
+does not install - run 'bot install' afterward. If no packages specified,
+updates all dependencies.
+.TP
+.B upgrade
+Upgrade bot itself to the latest version. Checks GitHub releases for newer versions,
+prompts for confirmation (default: yes), downloads the appropriate binary for your
+platform, and automatically replaces the current binary. Creates a backup of the
+current version. Bot automatically checks for updates on startup.
+.TP
+.B clean
+Clear the global package cache located at ~/.bot/cache.
+.TP
+.B config set <key> <value>
+Set a configuration value. Currently supports:
+.RS
+.IP "github-token"
+Personal Access Token for accessing private repositories
+.RE
+.TP
+.B config get <key>
+Retrieve a configuration value (sensitive values are masked).
+.TP
+.B install\-completions
+Install man page and shell completions to system directories. Requires sudo.
+.TP
+.B help
+Display help information.
+.SH FILES
+.TP
+.I Botfile
+Project manifest file defining dependencies in Botfile format (similar to TOML).
+.TP
+.I ~/.bot/cache/
+Global cache directory for downloaded packages.
+.TP
+.I ~/.bot/config
+Configuration file storing settings like GitHub tokens.
+.TP
+.I addons/
+Project directory where dependencies are installed.
+.SH OPTIONS
+.TP
+.B \-v, \-\-verbose
+Enable verbose logging for detailed operation output.
+.TP
+.B \-q, \-\-quiet
+Suppress all non-error output.
+.PP
+Note: Flags must appear before the command name.
+.SH EXAMPLES
+.TP
+Initialize a new project:
+.B bot init
+.TP
+Add a dependency:
+.B bot add godotengine/godot-git-plugin v3.2.1
+.TP
+Install all dependencies:
+.B bot install
+.TP
+List dependencies:
+.B bot list
+.TP
+Check for outdated packages:
+.B bot outdated
+.TP
+Update all packages:
+.B bot update
+.TP
+Update specific package:
+.B bot update dialogic-godot/dialogic
+.TP
+Upgrade bot itself:
+.B bot upgrade
+.TP
+Verify dependencies:
+.B bot verify
+.TP
+Remove a package:
+.B bot remove author/project
+.TP
+Configure GitHub token for private repos:
+.B bot config set github-token ghp_xxxxxxxxxxxx
+.TP
+Use environment variable for token:
+.B GITHUB_TOKEN=ghp_xxx bot install
+.TP
+Verbose output:
+.B bot \-v install
+.TP
+Clear the cache:
+.B bot clean
+.SH BOTFILE FORMAT
+The Botfile uses TOML format:
+.PP
+.nf
+.RS
+[package]
+name = "my-project"
+version = "0.1.0"
+
+[deps]
+author/project = "v1.0.0"
+another/addon = "v2.3.1"
+path:../local-addon = "local"
+.RE
+.fi
+.PP
+Package sources:
+.IP \(bu 2
+GitHub: author/project = "version"
+.IP \(bu 2
+Local path: path:../relative/path = "any-version"
+.PP
+Local paths are copied directly into addons/ without downloading.
+.SH ENVIRONMENT
+.TP
+.B GITHUB_TOKEN
+GitHub Personal Access Token. Takes precedence over the config file value.
+Used for authenticating requests to private repositories.
+.TP
+.B HOME
+Used to locate the .bot directory for cache and configuration.
+.SH EXIT STATUS
+.TP
+.B 0
+Success
+.TP
+.B 1
+Error occurred (invalid command, network failure, etc.)
+.SH AUTHENTICATION
+For private repositories, bot supports GitHub Personal Access Tokens:
+.PP
+1. Create a token at https://github.com/settings/tokens with 'repo' scope
+.br
+2. Configure: bot config set github-token <token>
+.br
+3. Or use environment variable: GITHUB_TOKEN=<token> bot install
+.SH FEATURES
+.SS Dependency Resolution
+.IP \(bu 2
+Automatically resolves transitive dependencies (dependencies of dependencies)
+.IP \(bu 2
+Detects version conflicts and reports warnings
+.IP \(bu 2
+Prioritizes first-resolved version in conflict scenarios
+.SS Performance
+.IP \(bu 2
+Parallel downloads using all CPU cores
+.IP \(bu 2
+Global cache at ~/.bot/cache/ (stored as author-project-version.tar.gz)
+.IP \(bu 2
+Real-time download progress with ETA
+.SS Directory Flattening
+.IP \(bu 2
+Skips nested addons/ directories during extraction
+.IP \(bu 2
+Skips .godot/ directories to avoid unnecessary files
+.IP \(bu 2
+Ensures clean addon structure
+.SH BUGS
+Report bugs at: https://github.com/rdgd/bot/issues
+.SH AUTHOR
+Written by rdgd 
+.SH SEE ALSO
+.BR git (1),
+.BR cargo (1),
+.BR npm (1)
+.SH COPYRIGHT
+This is free software; see the source for copying conditions.

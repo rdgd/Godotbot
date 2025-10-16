@@ -1,40 +1,335 @@
-# Overview
-This project is a CLI for managing Godot dependencies. Given a github author, project, and release tag, it will download and unzip the contents into your project's `addons/` folder.
+# Godotbot
 
-This tool does not hook into any central registry.
+[![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions)
 
-## Motivation
-1. I worked on a game and I would like to reuse components of it and didn't see a super clear path forward for that other than copy-pasta.
-2. I like feeling like a wizard by way of interacting with a terminal. Sue me! I also like being able to commit a declaration of dependencies (and maybe even a lockfile eventually) to my project in a way that is clear, data-oriented, and lives in the root of my project in a simple manifest... sue me twice!
-3. This is a hobbyist project which I'm using as a vehicle for learning more about the Rust programming language.
+[![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
+Do you wish you could simply `require('some-library')` in GDScript? Well now you can. It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
+Godobot is:
+- CLI for managing Godot packages/dependencies/addons
+- Godot engine plugin for GUI management of dependencies and other useful project metadata
+- Dependency loading library for GDScript 
+
+## Table of Contents
+- [Installation](#installation)
+  - [From Binary Release](#from-binary-release-recommended)
+  - [From Source](#from-source)
+- [How to Use](#how-to-use)
+  - [Example Botfile](#example-botfile)
+  - [Private Repositories](#private-repositories)
+  - [Man Page](#man-page)
+- [Commands](#commands)
+  - [Basic Commands](#basic-commands)
+  - [Configuration Commands](#configuration-commands)
+  - [Utility Commands](#utility-commands)
+  - [Global Flags](#global-flags)
+- [Some Other Notes](#some-other-notes)
+  - [Dependency Resolution](#dependency-resolution)
+  - [Performance](#performance)
+  - [.gitignore](#gitignore)
+  - [Do commit](#do-commit)
+- [Contributing](#contributing)
+---
 # Installation
-Two options:
-1. Download your choice of release from this Github project and put it somewhere on your `$PATH`
-2. Clone the repo and build it yourself. `cargo build` and put it somewhere on your `$PATH` 
+
+## From Binary Release (Recommended)
+
+### Linux/macOS
+```bash
+# Download for your platform
+wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-linux-amd64
+# or
+wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-macos-amd64
+
+# Install
+chmod +x bot-*
+sudo mv bot-* /usr/local/bin/bot
+sudo bot install-completions # registers manpage and autocompletions for popular shells (bash, zsh)
+```
+
+### Windows
+1. Download [bot-windows-amd64.exe](https://github.com/rdgd/bot/releases/latest)
+2. Rename to `bot.exe`
+3. Move to a directory in your PATH (e.g., `C:\Program Files\bot\`)
+4. Add to PATH if needed: System Properties → Environment Variables → Path → Add directory
+
+## From Source
+```bash
+# Clone and build
+git clone https://github.com/your-username/bot
+cd bot
+cargo build --release
+
+# Install
+sudo cp target/release/bot /usr/local/bin/
+sudo bot install-completions
+```
 
 # How to use
-Bot uses a Botfile file to define dependencies. Right now `[deps]` is the only section. In this section, dependencies are defined by a key (string of "github-username/github-project-name") with a value of a release tag.
+Godotbot is driven by the `Botfile` in your project. When a `Botfile` is detected in a project which you depend on, it also leverages that file to install transitive dependencies as well as register any paths defined, which can make requiring packages more nominally simple.  
 
-1. Create a `Botfile` file manually or use the command `bot new`
-2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${author/project} ${version}`
-3. Run command `bot install`
+1. Run command `bot init`. This will generate a Botfile in your current directory. You may also pass it a project name like `bot init my-proj`. If you do this, Godotbot will set up a project in a directory of that name.
+2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${github-username/repo-name} ${valid-tag}`
+3. Run command `bot install`. This installs your dependencies to your project's `addons/` folder.
 
-# Example
-```
+## Example `Botfile`
+```ini
+[package]
+name = "my-project"
+version = "0.1.0"
+
 [deps]
-ghuser/project = "v0.1.0"
-ghuser/project = "name-of-tag"
+dialogic-godot/dialogic = "v2.0" # Github-username/repo-name = valid-tag
+ramokz/phantom-camera = "v0.7.0"
+path:../my-local-addon = "local"
 ```
 
-# Roadmap
-There isn't one right now, but off the cuff I'd like to, in no particular order:
-* Cleanup archives after they are unpacked
-* Implement private repo dependencies
-* Implement lockfiles
-* Develop out the `add` command
-* Improve error messaging to the user
-* Write an official and pretty manual
+**Package Sources:**
+- GitHub: `author/project = "version"`
+- Local path: `path:../relative/path = "any-version"`
 
-Contributions are welcome, however I make no guarantees around my attentiveness and further development.
+## Private Repositories
+Bot supports private GitHub repositories using Personal Access Tokens (PAT).
+
+### Setup Authentication
+
+**Option 1: Config File (Recommended)**
+```bash
+# Create a token at https://github.com/settings/tokens with 'repo' scope
+bot config set github-token ghp_xxxxxxxxxxxx
+
+# Verify it's set
+bot config get github-token
+# Output: github-token = ghp_...xxxx (masked)
+```
+
+**Option 2: Environment Variable**
+```bash
+# Set token for single command
+GITHUB_TOKEN=ghp_xxxxxxxxxxxx bot install
+
+# Or export for session
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
+bot install
+```
+
+**Creating a GitHub Token:**
+1. Go to https://github.com/settings/tokens
+2. Click "Generate new token" → "Generate new token (classic)"
+3. Give it a name (e.g., "Bot CLI")
+4. Select scope: `repo` (Full control of private repositories)
+5. Generate and copy the token
+6. Configure bot: `bot config set github-token ghp_YOUR_TOKEN`
+
+The token is stored in `~/.bot/config` (Unix/macOS) or `%USERPROFILE%\.bot\config` (Windows). Environment variables take precedence over config file.
+
+## Man Page
+
+Running the command `bot install-completions` installs the manpage, which allows you to:
+
+```bash
+man bot
+```
+
+---
+
+# Commands
+
+## Basic Commands
+
+### `bot init`
+Create a new `Botfile` in the current directory.
+
+```bash
+bot init # bot init my-project will create the project in a directory of the name provided
+```
+
+Creates a Botfile with the following structure:
+```ini
+[package]
+name = "my-project" # either the name you provided or the name of the current directory by default 
+version = "0.1.0"
+
+[deps]
+```
+
+### `bot add <author/project> <version>`
+Add a dependency to the Botfile (or update existing version).
+
+**Arguments:**
+- `<author/project>` - GitHub repository in format `author/project`
+- `<version>` - Git tag version (e.g., `v1.0.0`, `v2.0`)
+
+**Examples:**
+```bash
+bot add dialogic-godot/dialogic v2.0
+bot add ramokz/phantom-camera v0.7.0
+```
+
+**Behavior:**
+- Creates Botfile if it doesn't exist
+- Updates existing dependency versions
+
+### `bot install`
+Download and install all dependencies from the Botfile.
+
+```bash
+bot install
+```
+
+### `bot list`
+Display all dependencies from the Botfile and their installation status.
+
+```bash
+bot list
+```
+
+Shows whether each package is installed in the addons/ directory.
+
+### `bot remove <author/project> [--keep]`
+Remove a dependency from the Botfile.
+
+```bash
+bot remove dialogic-godot/dialogic
+bot remove ramokz/phantom-camera --keep  # Keep addon files
+```
+
+### `bot verify`
+Verify all Botfile dependencies exist on GitHub.
+
+```bash
+bot verify
+```
+
+Checks that each package version exists and can be downloaded. Useful for CI/CD validation.
+
+### `bot outdated`
+Check for newer versions of dependencies.
+
+```bash
+bot outdated
+```
+
+Queries GitHub releases API to find available updates. 
+
+### `bot update [author/project...]`
+Update dependencies to latest GitHub releases.
+
+```bash
+bot update                           # Update all packages
+bot update dialogic-godot/dialogic   # Update specific package
+```
+
+Fetches latest release tags from GitHub
+
+## Configuration Commands
+
+### `bot config set <key> <value>`
+Set configuration values.
+
+**Supported Keys:**
+- `github-token` - Personal Access Token for private repositories
+
+**Example:**
+```bash
+bot config set github-token ghp_xxxxxxxxxxxx
+```
+
+**Config Location:**
+- Unix/macOS: `~/.bot/config`
+- Windows: `%USERPROFILE%\.bot\config`
+
+### `bot config get <key>`
+Retrieve configuration values.
+
+**Example:**
+```bash
+bot config get github-token
+# Output: github-token = ghp_...xxxx (masked)
+```
+
+**Note:** `github-token` is masked in output, showing only the first and last 4 characters.
+
+## Utility Commands
+
+### `bot upgrade`
+Upgrade bot to the latest version.
+
+```bash
+bot upgrade
+```
+
+### `bot clean`
+Clear the global package cache.
+
+```bash
+bot clean
+```
+
+**Cache Location:**
+- Unix/macOS: `$HOME/.bot/cache`
+- Windows: `%USERPROFILE%\.bot\cache`
+
+Removes the entire cache directory
+
+### `bot install-completions`
+Install man page and shell completions.
+
+```bash
+sudo bot install-completions
+```
+
+After installation, you can access the man page with `man bot`.
+## Global Flags
+
+### `--verbose` / `-v`
+Enable verbose logging for detailed operation output.
+
+```bash
+bot -v install
+bot --verbose outdated
+```
+
+### `--quiet` / `-q`
+Suppress all non-error output.
+
+```bash
+bot -q install
+bot --quiet update
+```
+
+###  --help`
+Display help information.
+
+```bash
+bot --help
+# or
+bot init --help
+# or
+bot add --help
+```
+
+
+Flags must appear before the command name.
+
+---
+
+# Some Other Notes
+
+## Dependency Resolution
+- Automatically installs transitive dependencies _if_ the dependency provides a `Botfile`.
+- Warns when multiple packages require different versions.
+- Prioritizes first-resolved version in conflict scenarios. If your project defined it as a dependency, it is always preferred.
+
+## Performance
+- Downloads packages in paralell.
+- Global Godotbot cache avoids re-downloading (`~/.bot/cache`)
+- Made with love in Rust. It's damn fast!
+
+## .gitignore
+
+- `addons/` Don't commit installed dependencies
+
+## Do commit
+- `Botfile`

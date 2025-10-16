@@ -1,0 +1,6 @@
+[submodule "godot/require"]
+	path = godot/require
+	url = git@github.com:rdgd/godot-require.git
+[submodule "godot/bot-editor-plugin"]
+	path = godot/bot-editor-plugin
+	url = git@github.com:rdgd/godotbot-editor-plugin.git
