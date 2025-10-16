@@ -5,6 +5,91 @@ use std::path::Path;
 use crate::paths;
 use crate::package::Package;
 
+fn validate_package_spec(package_spec: &str) -> bool {
+    package_spec.contains('/')
+}
+
+fn update_dependency(content: &str, package_spec: &str, version: &str) -> String {
+    let dep_line = format!("{} = \"{}\"", package_spec, version);
+    let lines: Vec<&str> = content.lines().collect();
+    let mut new_content = String::new();
+    let mut in_deps = false;
+
+    for line in lines {
+        let trimmed = line.trim();
+        if trimmed == "[deps]" {
+            in_deps = true;
+            new_content.push_str(line);
+            new_content.push('\n');
+        } else if in_deps && trimmed.starts_with(package_spec) {
+            new_content.push_str(&dep_line);
+            new_content.push('\n');
+        } else {
+            new_content.push_str(line);
+            new_content.push('\n');
+        }
+    }
+
+    new_content
+}
+
+fn add_dependency(content: &str, package_spec: &str, version: &str) -> String {
+    let mut new_content = content.to_string();
+    if !new_content.ends_with('\n') {
+        new_content.push('\n');
+    }
+    new_content.push_str(&format!("{} = \"{}\"", package_spec, version));
+    new_content.push('\n');
+    new_content
+}
+
+fn parse_dependencies(content: &str) -> Vec<Package> {
+    let mut packages = vec![];
+    let mut in_section = false;
+
+    for line in content.lines() {
+        let l = line.trim();
+        if l == "[deps]" {
+            in_section = true;
+        } else if !in_section {
+            continue;
+        } else if l.starts_with("[") {
+            break;
+        } else if !l.is_empty() {
+            match Package::from_str(l) {
+                Ok(pkg) => packages.push(pkg),
+                Err(e) => eprintln!("✗ Warning: Skipping invalid dependency: {}", e),
+            }
+        }
+    }
+
+    packages
+}
+
+fn ensure_cache_directory() {
+    let cache_path_str = paths::mk_cache_path();
+    let cache_path = Path::new(&cache_path_str);
+    if !cache_path.exists() {
+        println!("Creating cache directory at {}...", cache_path.display());
+        fs::create_dir_all(cache_path).expect("Failed to create cache directory");
+    }
+}
+
+fn ensure_addons_directory() {
+    let addons_path_str = paths::mk_addons_path();
+    let addons_path = Path::new(&addons_path_str);
+
+    if addons_path.exists() && addons_path.is_file() {
+        panic!("Can't unpack dependencies because you have a file named addons in the root of your project. addons should be a directory!");
+    }
+
+    if !addons_path.exists() {
+        println!("addons dir does not exist. creating...");
+        fs::create_dir(addons_path).expect("Failed to create addons directory");
+        println!("addons dir created");
+    }
+}
+
 pub fn init() {
    let f = fs::exists(paths::full_botfile_path()).unwrap();
    if f {
@@ -30,136 +115,73 @@ pub fn add() {
     let package_spec = &args[2];
     let version = &args[3];
 
-    // Validate package spec format (should contain /)
-    if !package_spec.contains('/') {
+    if !validate_package_spec(package_spec) {
         eprintln!("✗ Error: Package must be in format 'author/project'");
         return;
     }
 
-    // Check if Botfile exists
     let botfile_path = paths::full_botfile_path();
     if !Path::new(&botfile_path).exists() {
         eprintln!("✗ Error: Botfile not found. Run 'bot init' first.");
         return;
     }
 
-    // Read existing Botfile
     let content = fs::read_to_string(&botfile_path)
         .expect("Failed to read Botfile");
 
-    // Check if dependency already exists
-    let dep_line = format!("{} = \"{}\"", package_spec, version);
-    if content.contains(package_spec) {
+    let new_content = if content.contains(package_spec) {
         eprintln!("⚠ Warning: {} is already in Botfile. Updating version...", package_spec);
+        update_dependency(&content, package_spec, version)
+    } else {
+        add_dependency(&content, package_spec, version)
+    };
 
-        // Remove old line and add new one
-        let lines: Vec<&str> = content.lines().collect();
-        let mut new_content = String::new();
-        let mut in_deps = false;
+    fs::write(&botfile_path, new_content)
+        .expect("Failed to write to Botfile");
 
-        for line in lines {
-            let trimmed = line.trim();
-            if trimmed == "[deps]" {
-                in_deps = true;
-                new_content.push_str(line);
-                new_content.push('\n');
-            } else if in_deps && trimmed.starts_with(package_spec) {
-                // Replace this line with updated version
-                new_content.push_str(&dep_line);
-                new_content.push('\n');
-            } else {
-                new_content.push_str(line);
-                new_content.push('\n');
-            }
-        }
-
-        fs::write(&botfile_path, new_content)
-            .expect("Failed to write to Botfile");
+    if content.contains(package_spec) {
         println!("✓ Updated {} to {}", package_spec, version);
     } else {
-        // Append to [deps] section
-        let mut new_content = content.clone();
-        if !new_content.ends_with('\n') {
-            new_content.push('\n');
-        }
-        new_content.push_str(&dep_line);
-        new_content.push('\n');
-
-        fs::write(&botfile_path, new_content)
-            .expect("Failed to write to Botfile");
         println!("✓ Added {} {} to Botfile", package_spec, version);
     }
 }
 
 pub fn install() {
-  let botfile_path = paths::full_botfile_path();
+    let botfile_path = paths::full_botfile_path();
 
-  if !Path::new(&botfile_path).exists() {
-      eprintln!("✗ Error: Botfile not found in current directory");
-      eprintln!("  Run 'bot init' to create one");
-      return;
-  }
+    if !Path::new(&botfile_path).exists() {
+        eprintln!("✗ Error: Botfile not found in current directory");
+        eprintln!("  Run 'bot init' to create one");
+        return;
+    }
 
-  let conf = match fs::read_to_string(&botfile_path) {
-      Ok(c) => c,
-      Err(e) => {
-          eprintln!("✗ Error reading Botfile: {}", e);
-          return;
-      }
-  };
+    let content = match fs::read_to_string(&botfile_path) {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("✗ Error reading Botfile: {}", e);
+            return;
+        }
+    };
 
-  let lines = conf.lines();
-  let mut in_section = false;
-  let mut packages = vec![];
-  for line in lines {
-      let l = line.trim();
-      if l == "[deps]" {
-          in_section = true;
-          continue;
-      } else if !in_section {
-          continue;
-      } else if l.starts_with("[") {
-          break;
-      } else {
-          packages.push(Package::from_str(l));
-      }
-  }
-  // Ensure cache directory exists
-  let cache_path_str = paths::mk_cache_path();
-  let cache_path = Path::new(&cache_path_str);
-  if !cache_path.exists() {
-      println!("Creating cache directory at {}...", cache_path.display());
-      fs::create_dir_all(cache_path).expect("Failed to create cache directory");
-  }
+    let packages = parse_dependencies(&content);
+    ensure_cache_directory();
+    ensure_addons_directory();
 
-  //check for addons dir, create if not exists
-  let addons_path_str = format!("{}/addons", env::current_dir().unwrap().display());
-  let addons_path = Path::new(&addons_path_str);
-  if addons_path.exists() {
-      if addons_path.is_file() {
-          panic!("Can't unpack dependencies because you have a file named addons in the root of your project. addons should be a directory!");
-      }
-  } else {
-      println!("addons dir does not exist. creating...");
-      let _ = fs::create_dir(addons_path);
-      println!("addons dir created");
-  }
+    for package in &packages {
+        if let Err(e) = package.download() {
+            eprintln!("✗ Failed to download {}/{}: {}", package.author, package.name, e);
+            eprintln!("  Skipping this package...");
+            continue;
+        }
 
-  for package in &packages {
-      if let Err(e) = package.download() {
-          eprintln!("✗ Failed to download {}/{}: {}", package.author, package.name, e);
-          eprintln!("  Skipping this package...");
-          continue;
-      }
+        if let Err(e) = package.extract() {
+            eprintln!("✗ Failed to extract {}/{}: {}", package.author, package.name, e);
+            eprintln!("  Skipping this package...");
+            continue;
+        }
 
-      if let Err(e) = package.extract() {
-          eprintln!("✗ Failed to extract {}/{}: {}", package.author, package.name, e);
-          eprintln!("  Skipping this package...");
-          continue;
-      }
+        println!("✓ Installed {}/{} {}", package.author, package.name, package.version);
+    }
 
-      println!("✓ Installed {}/{} {}", package.author, package.name, package.version);
-  }
-
-  println!("\n✓ Installation complete!");
+    println!("\n✓ Installation complete!");
 }

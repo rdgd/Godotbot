@@ -15,16 +15,28 @@ pub struct Package {
 }
 
 impl Package {
-    pub fn from_str (s: &str) -> Self {
-        let (author, rest) = s.trim().split_once("/").unwrap();
-        let (name, rest) = rest.trim().split_once("=").unwrap();
+    pub fn from_str(s: &str) -> Result<Self, String> {
+        let (author, rest) = s.trim()
+            .split_once('/')
+            .ok_or_else(|| format!("Invalid package format '{}': missing '/'", s))?;
+
+        let (name, rest) = rest.trim()
+            .split_once('=')
+            .ok_or_else(|| format!("Invalid package format '{}': missing '='", s))?;
+
         let version = rest.trim();
 
-        Self {
+        if !version.starts_with('"') || !version.ends_with('"') {
+            return Err(format!("Invalid version format '{}': must be quoted", version));
+        }
+
+        let version_unquoted = &version[1..version.len() - 1];
+
+        Ok(Self {
             author: author.trim().to_string(),
             name: name.trim().to_string(),
-            version: version.trim()[1..version.len() - 1].to_string()
-        }
+            version: version_unquoted.to_string()
+        })
     }
 
     fn mk_url (&self) -> String {
@@ -39,50 +51,7 @@ impl Package {
         format!("{}/{}/", paths::mk_addons_path(), self.name)
     }
 
-    pub fn download(&self) -> io::Result<()> {
-        let filename = self.mk_filename();
-
-        // Check if already in cache
-        if Path::new(&filename).exists() {
-            println!("✓ Cache hit - {}-{}-{}", self.author, self.name, self.version);
-            return Ok(());
-        }
-
-        println!("⬇ Downloading {}/{} {}...", self.author, self.name, self.version);
-
-        // Build request with optional authentication
-        let client = reqwest::blocking::Client::new();
-        let mut request = client.get(self.mk_url());
-
-        // Add GitHub token if available
-        if let Some(token) = user::get_github_token() {
-            request = request.header("Authorization", format!("Bearer {}", token));
-        }
-
-        let response_result = request.send();
-
-        let response = match response_result {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("✗ Network error: {}", e);
-                return Err(io::Error::new(io::ErrorKind::Other, "Failed to download"));
-            }
-        };
-
-        let mut response = match response.error_for_status() {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("✗ HTTP error: {}", e);
-                eprintln!("  URL: {}", self.mk_url());
-                eprintln!("  This usually means the tag doesn't exist or the repo is private");
-                return Err(io::Error::new(io::ErrorKind::NotFound, "Package not found"));
-            }
-        };
-
-        // Get content length for progress bar
-        let total_size = response.content_length().unwrap_or(0);
-
-        // Create progress bar
+    fn create_progress_bar(total_size: u64) -> ProgressBar {
         let pb = ProgressBar::new(total_size);
         pb.set_style(
             ProgressStyle::default_bar()
@@ -90,11 +59,38 @@ impl Package {
                 .unwrap()
                 .progress_chars("#>-")
         );
+        pb
+    }
 
-        // Download with progress
-        let mut file = fs::File::create(&filename)?;
+    fn send_request(&self) -> Result<reqwest::blocking::Response, io::Error> {
+        let client = reqwest::blocking::Client::new();
+        let mut request = client.get(self.mk_url());
+
+        if let Some(token) = user::get_github_token() {
+            request = request.header("Authorization", format!("Bearer {}", token));
+        }
+
+        let response = request.send()
+            .map_err(|e| {
+                eprintln!("✗ Network error: {}", e);
+                io::Error::new(io::ErrorKind::Other, "Failed to download")
+            })?;
+
+        response.error_for_status().map_err(|e| {
+            eprintln!("✗ HTTP error: {}", e);
+            eprintln!("  URL: {}", self.mk_url());
+            eprintln!("  This usually means the tag doesn't exist or the repo is private");
+            io::Error::new(io::ErrorKind::NotFound, "Package not found")
+        })
+    }
+
+    fn stream_to_file(&self, mut response: reqwest::blocking::Response, filename: &str) -> io::Result<()> {
+        let total_size = response.content_length().unwrap_or(0);
+        let pb = Self::create_progress_bar(total_size);
+
+        let mut file = fs::File::create(filename)?;
         let mut downloaded: u64 = 0;
-        let mut buffer = [0; 8192]; // 8KB buffer
+        let mut buffer = [0; 8192];
 
         loop {
             let bytes_read = response.read(&mut buffer)?;
@@ -107,6 +103,22 @@ impl Package {
         }
 
         pb.finish_with_message("✓ Downloaded to cache");
+        Ok(())
+    }
+
+    pub fn download(&self) -> io::Result<()> {
+        let filename = self.mk_filename();
+
+        if Path::new(&filename).exists() {
+            println!("✓ Cache hit - {}-{}-{}", self.author, self.name, self.version);
+            return Ok(());
+        }
+
+        println!("⬇ Downloading {}/{} {}...", self.author, self.name, self.version);
+
+        let response = self.send_request()?;
+        self.stream_to_file(response, &filename)?;
+
         Ok(())
     }
 

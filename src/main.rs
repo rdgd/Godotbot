@@ -49,7 +49,7 @@ fn print_banner() {
                                                                                                                      "#);
 }
 
-fn parse_args <T: Iterator>(_a: T) -> std::result::Result<Vec<String>, CLIParseError> {
+fn parse_args() -> std::result::Result<Vec<String>, CLIParseError> {
     let args: Vec<String> = env::args().collect();
     if args.len() == 1 {
         return Err(CLIParseError::NoArgument);
@@ -61,7 +61,7 @@ fn parse_args <T: Iterator>(_a: T) -> std::result::Result<Vec<String>, CLIParseE
 fn main() {
     print_banner();
 
-    let args = parse_args(env::args())
+    let args = parse_args()
         .unwrap_or_else(|err| {
             match err {
                 CLIParseError::NoArgument => {
