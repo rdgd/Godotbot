@@ -3,7 +3,7 @@ use std::fs;
 use flate2::read::GzDecoder;
 use tar::{Archive, Entry};
 use std::path::Path;
-use std::io::{Write, self, BufReader, Read};
+use std::io::{Write, self, BufReader, Read, copy};
 
 #[derive(Debug)]
 enum Commands {
@@ -80,7 +80,9 @@ impl Package {
     }
 
     fn mk_url (&self) -> String {
-        format!("http://github.com/{}/{}/archive/refs/tags/{}.tar.gz", self.author, self.name, self.version)
+        let foo = format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version);
+        println!("{foo}");
+        foo
     }
 
     fn mk_filename (&self) -> String {
@@ -92,18 +94,20 @@ impl Package {
     }
 
     fn download(&self) -> io::Result<()> {
-        let mut response = reqwest::blocking::get(&self.mk_url())?;
-        let mut file = fs::File::create(&self.mk_filename())?;
-        while let Some(chunk) = response.chunk().get() {
-            file.write_all(&chunk)?;
-        }
+        let mut response = reqwest::blocking::get(self.mk_url())
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+        let mut file = fs::File::create(self.mk_filename())?;
+        copy(&mut response, &mut file)?;
         Ok(())
     }
+
     fn extract(&self) -> io::Result<()> {
-        let file = fs::File::open(&self.mk_filename())?;
+        let file = fs::File::open(self.mk_filename())?;
         let tar_gz = GzDecoder::new(file);
         let mut archive = Archive::new(tar_gz);
-        archive.unpack(&self.mk_dirname())?;
+        archive.unpack(self.mk_dirname())?;
         Ok(())
     }
 }
@@ -145,11 +149,12 @@ fn install() {
       println!("addons dir created");
   }
 
-  for package in packages {
-      package.download();
+  for package in &packages {
+      package.download().expect("Failed to download package");
+      package.extract().expect("Failed to extract package");
   }
 
-  println!("{:?}", packages);
+  println!("{:?}", &packages);
 }
 
 fn add() {}
