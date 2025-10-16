@@ -1,13 +1,8 @@
 # Overview
-This project is a CLI for managing Godot dependencies. Given a github author, project, and release tag, it will download and unzip the contents into your project's `addons/` folder.
+Godotbot is your friendly helper robot for Godot projects; a CLI for managing Godot dependencies.
 
-This tool does not hook into any central registry.
-
-## Motivation
-1. I worked on a game and I would like to reuse components of it and didn't see a super clear path forward for that other than copy-pasta.
-2. I like feeling like a wizard by way of interacting with a terminal. Sue me! I also like being able to commit a declaration of dependencies (and maybe even a lockfile eventually) to my project in a way that is clear, data-oriented, and lives in the root of my project in a simple manifest... sue me twice!
-3. This is a hobbyist project which I'm using as a vehicle for learning more about the Rust programming language.
-
+## How it works
+Given a github author, project, and release tag, it will download and unzip the contents into your project's `addons/` folder. See the Usage section below for more.
 
 # Installation
 
@@ -23,7 +18,7 @@ wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-macos-amd64
 # Install
 chmod +x bot-*
 sudo mv bot-* /usr/local/bin/bot
-sudo bot install-completions
+sudo bot install-completions # registers manpage and autocompletions for popular shells (bash, zsh)
 ```
 
 ### Windows
@@ -100,8 +95,14 @@ bot install
 
 The token is stored securely in `~/.bot/config`. Environment variables take precedence over config file.
 
-# Example Botfile
-```toml
+# Usage
+
+`bot init` or create a `Botfile` in the root of your project.
+
+The `[package]` section is non-functional at the moment. Optional.
+In the `[deps]` section, the keys are `github-username/repo-name` and the values are any valid tag.
+
+```
 [package]
 name = "my-project"
 version = "0.1.0"
@@ -110,6 +111,7 @@ version = "0.1.0"
 dialogic-godot/dialogic = "v2.0"
 ramokz/phantom-camera = "v0.7.0"
 ```
+
 
 # Lockfile
 After running `bot install`, a `Botfile.lock` file will be generated. This lockfile:
@@ -120,26 +122,6 @@ After running `bot install`, a `Botfile.lock` file will be generated. This lockf
 # Recommended .gitignore
 ```
 addons/          # Don't commit installed dependencies
-.bot/            # Don't commit local cache (if you somehow have one in the project)
 ```
 
 **Do commit:** `Botfile` and `Botfile.lock`
-
-# Roadmap
-
-## Completed
-* ✓ Cleanup archives after they are unpacked - Now uses global cache at `~/.bot/cache`
-* ✓ Develop out the `add` command - Fully implemented with validation and version updating
-* ✓ Progress bars for downloads - Real-time download progress with ETA
-* ✓ Add command to clear cache - `bot clean` removes all cached downloads
-* ✓ Implement lockfiles - `Botfile.lock` tracks exact installed versions
-* ✓ Improve error messaging - Clear, actionable error messages throughout
-* ✓ Private repo support - Works with GitHub Personal Access Tokens
-* ✓ Write an official manual - Complete man page with install script
-
-## In Progress / Planned
-* Add dependency resolution and version conflict detection
-* Support for other Git platforms (GitLab, Bitbucket)
-* Shell completions (bash, zsh, fish)
-
-Contributions are welcome, however I make no guarantees around my attentiveness and further development.
