@@ -13,6 +13,7 @@ enum Commands {
     Install,
     Add,
     Clean,
+    Help,
     Config
 }
 
@@ -23,20 +24,21 @@ enum CLIParseError {
 }
 
 impl Commands {
-    fn from_str(s: &str) -> Result<Self, CLIParseError> {
-        match s {
+    fn from_str(st: &str) -> Result<Self, CLIParseError> {
+        match st {
             "init" => Ok(Commands::Init),
             "install" => Ok(Commands::Install),
             "add" => Ok(Commands::Add),
             "clean" => Ok(Commands::Clean),
             "config" => Ok(Commands::Config),
+            "help" => Ok(Commands::Help),
             _ => Err(CLIParseError::CommandNotFound)
         }
     }
 }
 
 fn help() {
-  println!("\n📚 BOT - Godot Package Manager\n");
+  println!("\n📚 GODOBOT - Goes and does things for your Godot projects. Good little bot!\n");
   println!("USAGE:");
   println!("  bot <command> [options]\n");
   println!("COMMANDS:");
@@ -58,15 +60,14 @@ fn help() {
 
 fn print_banner() {
     println!(r#"
- ________  ________  _________   
-|\   __  \|\   __  \|\___   ___\ 
-\ \  \|\ /\ \  \|\  \|___ \  \_| 
- \ \   __  \ \  \\\  \   \ \  \  
-  \ \  \|\  \ \  \\\  \   \ \  \ 
-   \ \_______\ \_______\   \ \__\
-    \|_______|\|_______|    \|__|
-
-                                            "#);
+ ________  ________  ________  ________  ________  ________  _________   
+|\   ____\|\   __  \|\   ___ \|\   __  \|\   __  \|\   __  \|\___   ___\ 
+\ \  \___|\ \  \|\  \ \  \_|\ \ \  \|\  \ \  \|\ /\ \  \|\  \|___ \  \_| 
+ \ \  \  __\ \  \\\  \ \  \ \\ \ \  \\\  \ \   __  \ \  \\\  \   \ \  \  
+  \ \  \|\  \ \  \\\  \ \  \_\\ \ \  \\\  \ \  \|\  \ \  \\\  \   \ \  \ 
+   \ \_______\ \_______\ \_______\ \_______\ \_______\ \_______\   \ \__\
+    \|_______|\|_______|\|_______|\|_______|\|_______|\|_______|    \|__|
+                                                                                                                     "#);
 }
 
 fn parse_args <T: Iterator>(a: T) -> std::result::Result<Vec<String>, CLIParseError> {
@@ -586,5 +587,6 @@ fn main() {
         Commands::Add => add(),
         Commands::Clean => clean(),
         Commands::Config => config(),
+        Commands::Help => help()
     }
 }
