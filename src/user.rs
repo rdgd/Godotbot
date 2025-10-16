@@ -4,6 +4,22 @@ use crate::paths;
 use std::path::Path;
 use std::io;
 
+#[derive(Debug)]
+enum ConfigSubcommand {
+    Set,
+    Get,
+}
+
+impl ConfigSubcommand {
+    fn from_str(s: &str) -> Option<Self> {
+        match s {
+            "set" => Some(ConfigSubcommand::Set),
+            "get" => Some(ConfigSubcommand::Get),
+            _ => None
+        }
+    }
+}
+
 pub fn read_config() -> std::collections::HashMap<String, String> {
     let config_path = paths::mk_config_path();
 
@@ -54,6 +70,48 @@ pub fn get_github_token() -> Option<String> {
     config.get("github-token").cloned()
 }
 
+fn mask_sensitive_value(key: &str, value: &str) -> String {
+    if key == "github-token" {
+        if value.len() > 8 {
+            format!("{}...{}", &value[..4], &value[value.len()-4..])
+        } else {
+            "***".to_string()
+        }
+    } else {
+        value.to_string()
+    }
+}
+
+fn config_set(key: &str, value: &str) {
+    let mut cfg = read_config();
+    cfg.insert(key.to_string(), value.to_string());
+
+    match write_config(&cfg) {
+        Ok(_) => {
+            if key == "github-token" {
+                println!("✓ GitHub token configured");
+                println!("  You can now install from private repositories");
+            } else {
+                println!("✓ Set {} = {}", key, value);
+            }
+        }
+        Err(e) => {
+            eprintln!("✗ Failed to write config: {}", e);
+        }
+    }
+}
+
+fn config_get(key: &str) {
+    let cfg = read_config();
+
+    if let Some(value) = cfg.get(key) {
+        let display_value = mask_sensitive_value(key, value);
+        println!("{} = {}", key, display_value);
+    } else {
+        println!("{} is not set", key);
+    }
+}
+
 pub fn configure() {
     let args: Vec<String> = env::args().collect();
 
@@ -63,65 +121,31 @@ pub fn configure() {
         return;
     }
 
-    let subcommand = &args[2];
+    let subcommand = match ConfigSubcommand::from_str(&args[2]) {
+        Some(cmd) => cmd,
+        None => {
+            eprintln!("✗ Error: Unknown config subcommand '{}'", &args[2]);
+            eprintln!("  Available: set, get");
+            return;
+        }
+    };
 
-    match subcommand.as_str() {
-        "set" => {
+    match subcommand {
+        ConfigSubcommand::Set => {
             if args.len() < 5 {
                 eprintln!("✗ Error: 'config set' requires key and value");
                 eprintln!("  Usage: bot config set github-token ghp_xxxxxxxxxxxx");
                 return;
             }
-
-            let key = &args[3];
-            let value = &args[4];
-
-            let mut cfg = read_config();
-            cfg.insert(key.to_string(), value.to_string());
-
-            match write_config(&cfg) {
-                Ok(_) => {
-                    if key == "github-token" {
-                        println!("✓ GitHub token configured");
-                        println!("  You can now install from private repositories");
-                    } else {
-                        println!("✓ Set {} = {}", key, value);
-                    }
-                }
-                Err(e) => {
-                    eprintln!("✗ Failed to write config: {}", e);
-                }
-            }
+            config_set(&args[3], &args[4]);
         }
-        "get" => {
+        ConfigSubcommand::Get => {
             if args.len() < 4 {
                 eprintln!("✗ Error: 'config get' requires a key");
                 eprintln!("  Usage: bot config get github-token");
                 return;
             }
-
-            let key = &args[3];
-            let cfg = read_config();
-
-            if let Some(value) = cfg.get(key) {
-                // Mask sensitive values
-                if key == "github-token" {
-                    let masked = if value.len() > 8 {
-                        format!("{}...{}", &value[..4], &value[value.len()-4..])
-                    } else {
-                        "***".to_string()
-                    };
-                    println!("{} = {}", key, masked);
-                } else {
-                    println!("{} = {}", key, value);
-                }
-            } else {
-                println!("{} is not set", key);
-            }
-        }
-        _ => {
-            eprintln!("✗ Error: Unknown config subcommand '{}'", subcommand);
-            eprintln!("  Available: set, get");
+            config_get(&args[3]);
         }
     }
 }
