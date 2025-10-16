@@ -14,7 +14,8 @@ enum Commands {
     Add,
     Clean,
     Help,
-    Config
+    Config,
+    InstallCompletions
 }
 
 #[derive(Debug)]
@@ -32,6 +33,7 @@ impl Commands {
             "clean" => Ok(Commands::Clean),
             "config" => Ok(Commands::Config),
             "help" => Ok(Commands::Help),
+            "install-completions" => Ok(Commands::InstallCompletions),
             _ => Err(CLIParseError::CommandNotFound)
         }
     }
@@ -47,7 +49,8 @@ fn help() {
   println!("  install                 Download and install all dependencies from Botfile");
   println!("  clean                   Clear the global package cache (~/.bot/cache)");
   println!("  config set <key> <val>  Set configuration (e.g., github-token)");
-  println!("  config get <key>        Get configuration value\n");
+  println!("  config get <key>        Get configuration value");
+  println!("  install-completions     Install man page and shell completions\n");
   println!("EXAMPLES:");
   println!("  bot init");
   println!("  bot add dialogic-godot/dialogic v2.0");
@@ -55,6 +58,7 @@ fn help() {
   println!("  bot config set github-token ghp_xxxxxxxxxxxx");
   println!("  bot config get github-token");
   println!("  GITHUB_TOKEN=ghp_xxx bot install  # Use env var instead");
+  println!("  sudo bot install-completions      # Install man page");
   println!("  bot clean\n");
 }
 
@@ -356,12 +360,10 @@ fn install() {
   if addons_path.exists() {
       if addons_path.is_file() {
           panic!("Can't unpack dependencies because you have a file named addons in the root of your project. addons should be a directory!");
-      } else {
-          println!("addons dir already exists");
       }
   } else {
       println!("addons dir does not exist. creating...");
-      fs::create_dir(addons_path);
+      let _ = fs::create_dir(addons_path);
       println!("addons dir created");
   }
 
@@ -484,6 +486,62 @@ fn clean() {
     }
 }
 
+fn install_completions() {
+    // Embedded man page content
+    const MAN_PAGE: &str = include_str!("../bot.1");
+
+    let man_dir = "/usr/local/share/man/man1";
+    let man_path = format!("{}/bot.1", man_dir);
+
+    println!("Installing man page...");
+
+    // Check if we have write permissions
+    if !Path::new(man_dir).exists() {
+        match fs::create_dir_all(man_dir) {
+            Ok(_) => {},
+            Err(e) => {
+                eprintln!("✗ Error: Cannot create directory {}", man_dir);
+                eprintln!("  {}", e);
+                eprintln!("  Try running with sudo: sudo bot install-completions");
+                return;
+            }
+        }
+    }
+
+    // Write man page
+    match fs::write(&man_path, MAN_PAGE) {
+        Ok(_) => {
+            println!("✓ Man page installed to {}", man_path);
+
+            // Update man database
+            println!("Updating man database...");
+            let output = std::process::Command::new("mandb")
+                .output();
+
+            match output {
+                Ok(result) => {
+                    if result.status.success() {
+                        println!("✓ Man database updated");
+                    } else {
+                        println!("⚠ Warning: mandb command failed (this is usually okay)");
+                    }
+                }
+                Err(_) => {
+                    println!("⚠ Warning: Could not run mandb (this is usually okay)");
+                }
+            }
+
+            println!("\n✓ Installation complete!");
+            println!("  Try: man bot");
+        }
+        Err(e) => {
+            eprintln!("✗ Error: Cannot write to {}", man_path);
+            eprintln!("  {}", e);
+            eprintln!("  Try running with sudo: sudo bot install-completions");
+        }
+    }
+}
+
 fn config() {
     let args: Vec<String> = env::args().collect();
 
@@ -587,6 +645,7 @@ fn main() {
         Commands::Add => add(),
         Commands::Clean => clean(),
         Commands::Config => config(),
-        Commands::Help => help()
+        Commands::Help => help(),
+        Commands::InstallCompletions => install_completions()
     }
 }

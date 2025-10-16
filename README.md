@@ -10,9 +10,53 @@ This tool does not hook into any central registry.
 
 
 # Installation
-Two options:
-1. Download your choice of release from this Github project and put it somewhere on your `$PATH`
-2. Clone the repo and build it yourself. `cargo build` and put it somewhere on your `$PATH` 
+
+## From Binary Release (Recommended)
+
+### Linux/macOS
+```bash
+# Download for your platform
+wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-linux-amd64
+# or
+wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-macos-amd64
+
+# Install
+chmod +x bot-*
+sudo mv bot-* /usr/local/bin/bot
+sudo bot install-completions
+```
+
+### Windows
+1. Download [bot-windows-amd64.exe](https://github.com/rdgd/bot/releases/latest)
+2. Rename to `bot.exe`
+3. Move to a directory in your PATH (e.g., `C:\Program Files\bot\`)
+4. Add to PATH if needed: System Properties → Environment Variables → Path → Add directory
+
+**Note:** Man page installation on Windows requires WSL, Git Bash, or similar Unix-like environment.
+
+## From Source
+```bash
+# Clone and build
+git clone https://github.com/your-username/bot
+cd bot
+cargo build --release
+
+# Install
+sudo cp target/release/bot /usr/local/bin/
+sudo bot install-completions
+```
+
+## Man Page
+The man page is embedded in the binary! After installation:
+```bash
+man bot
+```
+
+The man page includes:
+- Complete command reference
+- Configuration options
+- Botfile format specification
+- Examples and best practices 
 
 # How to use
 Bot uses a Botfile file to define dependencies. Right now `[deps]` is the only section. In this section, dependencies are defined by a key (string of "github-username/github-project-name") with a value of a release tag.
@@ -91,10 +135,11 @@ addons/          # Don't commit installed dependencies
 * ✓ Implement lockfiles - `Botfile.lock` tracks exact installed versions
 * ✓ Improve error messaging - Clear, actionable error messages throughout
 * ✓ Private repo support - Works with GitHub Personal Access Tokens
+* ✓ Write an official manual - Complete man page with install script
 
 ## In Progress / Planned
-* Write an official and pretty manual
 * Add dependency resolution and version conflict detection
 * Support for other Git platforms (GitLab, Bitbucket)
+* Shell completions (bash, zsh, fish)
 
 Contributions are welcome, however I make no guarantees around my attentiveness and further development.
