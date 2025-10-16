@@ -3,6 +3,7 @@ use std::env;
 use crate::paths;
 use std::path::Path;
 use std::io;
+use crate::cli;
 
 #[derive(Debug)]
 enum ConfigSubcommand {
@@ -11,12 +12,11 @@ enum ConfigSubcommand {
 }
 
 impl ConfigSubcommand {
-    // TODO: Return result instead.
-    fn from_str(s: &str) -> Option<Self> {
+    fn from_str(s: &str) -> Result<Self, cli::CLIParseError> {
         match s {
-            "set" => Some(ConfigSubcommand::Set),
-            "get" => Some(ConfigSubcommand::Get),
-            _ => None
+            "set" => Ok(ConfigSubcommand::Set),
+            "get" => Ok(ConfigSubcommand::Get),
+            _ => Err(cli::CLIParseError::CommandNotFound) 
         }
     }
 }
@@ -113,19 +113,19 @@ fn config_get(key: &str) {
     }
 }
 
-pub fn configure(args: Vec<String>) {
+pub fn configure(args: Vec<String>) -> Result<(), cli::CLIParseError> {
     if args.len() < 3 {
         eprintln!("✗ Error: 'config' command requires a subcommand");
         eprintln!("  Usage: bot config set <key> <value>");
-        return;
+        return Err(cli::CLIParseError::NoArgument);
     }
 
     let subcommand = match ConfigSubcommand::from_str(&args[2]) {
-        Some(cmd) => cmd,
-        None => {
+        Ok(cmd) => cmd,
+        Err(e) => {
             eprintln!("✗ Error: Unknown config subcommand '{}'", &args[2]);
             eprintln!("  Available: set, get");
-            return;
+            return Err(e);
         }
     };
 
@@ -134,17 +134,19 @@ pub fn configure(args: Vec<String>) {
             if args.len() < 5 {
                 eprintln!("✗ Error: 'config set' requires key and value");
                 eprintln!("  Usage: bot config set github-token ghp_xxxxxxxxxxxx");
-                return;
+                return Err(cli::CLIParseError::NoArgument);
             }
             config_set(&args[3], &args[4]);
+            Ok(())
         }
         ConfigSubcommand::Get => {
             if args.len() < 4 {
                 eprintln!("✗ Error: 'config get' requires a key");
                 eprintln!("  Usage: bot config get github-token");
-                return;
+                return Err(cli::CLIParseError::NoArgument);
             }
             config_get(&args[3]);
+            Ok(())
         }
     }
 }
@@ -165,5 +167,3 @@ pub fn clean() {
         Err(e) => eprintln!("✗ Failed to clear cache: {}", e),
     }
 }
-
-

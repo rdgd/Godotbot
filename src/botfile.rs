@@ -3,6 +3,30 @@ use std::io::Write;
 use std::path::Path;
 use crate::paths;
 use crate::package::Package;
+use crate::traits;
+
+pub enum BotfileError {
+    FailedToCreateBotfile,
+    FailedToWriteBotfileContent,
+    NoAddArgument,
+    MissingBotfile,
+    CouldNotReadBotfile,
+    BadFormat
+}
+
+impl traits::Explain for BotfileError {
+    fn message(&self) -> &str {
+        match self {
+            Self::FailedToCreateBotfile =>  "✗ Error: Couldn't create Botfile",
+            Self::CouldNotReadBotfile => "✗ Error: Couldn't read Botfile", 
+            Self::FailedToWriteBotfileContent =>  "✗ Error: Couldn't write to Botfile",
+            Self::NoAddArgument => "✗ Error: 'add' command requires two arguments: <author/project> <version>
+                \nUsage: bot add author/project v1.0.0",
+            Self::MissingBotfile =>  "✗ Error: Botfile not found. Run 'bot init' first.",
+            Self::BadFormat => "✗ Error: Package must be in format 'author/project'"  
+        }
+    }
+}
 
 fn validate_package_spec(package_spec: &str) -> bool {
     package_spec.contains('/')
@@ -90,43 +114,48 @@ fn ensure_addons_directory() {
 }
 
 // TODO: Return and handle errors top level
-pub fn init() {
+pub fn init() -> Result<(), BotfileError> {
    let f = fs::exists(paths::full_botfile_path()).unwrap();
    if f {
        println!("Botfile detected. Nothing to do.");
+       Ok(())
    } else {
        println!("Creating Botfile");
        let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
-       let mut file = fs::File::create("Botfile")
-           .expect("Something went wrong creating the Botfile");
-       file.write_all(content.as_bytes()).expect("Created but couldn't write to the Botfile. It is likely empty or corrupted.")
+       let mut file = match fs::File::create("Botfile") {
+            Ok(f) => f,
+            Err(_e) => return Err(BotfileError::FailedToCreateBotfile)
+       };
+
+       match file.write_all(content.as_bytes()) {
+           Ok(_) => Ok(()),
+           Err(_e) => Err(BotfileError::FailedToWriteBotfileContent)
+       }
    }
 }
 
 // TODO: Return and handle errors top level
-pub fn add(args: Vec<String>) {
+pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
     if args.len() < 4 {
-        eprintln!("✗ Error: 'add' command requires two arguments: <author/project> <version>");
-        eprintln!("  Usage: bot add author/project v1.0.0");
-        return;
+        return Err(BotfileError::NoAddArgument);
     }
 
     let package_spec = &args[2];
     let version = &args[3];
 
     if !validate_package_spec(package_spec) {
-        eprintln!("✗ Error: Package must be in format 'author/project'");
-        return;
+        return Err(BotfileError::BadFormat);
     }
 
     let botfile_path = paths::full_botfile_path();
     if !Path::new(&botfile_path).exists() {
-        eprintln!("✗ Error: Botfile not found. Run 'bot init' first.");
-        return;
+        return Err(BotfileError::MissingBotfile);
     }
 
-    let content = fs::read_to_string(&botfile_path)
-        .expect("Failed to read Botfile");
+    let content = match fs::read_to_string(&botfile_path) {
+        Ok(c) => c,
+        Err(_e) => return Err(BotfileError::CouldNotReadBotfile)
+    };
 
     let new_content = if content.contains(package_spec) {
         eprintln!("⚠ Warning: {} is already in Botfile. Updating version...", package_spec);
@@ -135,14 +164,18 @@ pub fn add(args: Vec<String>) {
         add_dependency(&content, package_spec, version)
     };
 
-    fs::write(&botfile_path, new_content)
-        .expect("Failed to write to Botfile");
+    match fs::write(&botfile_path, new_content) {
+        Ok(_) => (),
+        Err(_) => return Err(BotfileError::FailedToWriteBotfileContent)
+    }
 
     if content.contains(package_spec) {
         println!("✓ Updated {} to {}", package_spec, version);
     } else {
         println!("✓ Added {} {} to Botfile", package_spec, version);
     }
+
+    Ok(())
 }
 
 pub fn install(args: Vec<String>) {
