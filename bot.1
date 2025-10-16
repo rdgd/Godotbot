@@ -1,0 +1,131 @@
+.TH BOT 1 "October 2025" "Bot 0.1.0" "User Commands"
+.SH NAME
+bot \- Godot package manager for managing GitHub-based addons
+.SH SYNOPSIS
+.B bot
+[\fIcommand\fR] [\fIoptions\fR]
+.SH DESCRIPTION
+.B bot
+(GODOBOT) is a package manager for Godot Engine projects that downloads and
+installs addons from GitHub releases. It manages dependencies via a Botfile
+manifest and maintains a global cache for efficient re-installs.
+.SH COMMANDS
+.TP
+.B init
+Create a new Botfile in the current directory.
+.TP
+.B add <author/project> <version>
+Add a dependency to the Botfile. The version should be a git tag (e.g., v1.0.0).
+.TP
+.B install
+Download and install all dependencies listed in the Botfile. Packages are
+cached in ~/.bot/cache for faster subsequent installs.
+.TP
+.B clean
+Clear the global package cache located at ~/.bot/cache.
+.TP
+.B config set <key> <value>
+Set a configuration value. Currently supports:
+.RS
+.IP "github-token"
+Personal Access Token for accessing private repositories
+.RE
+.TP
+.B config get <key>
+Retrieve a configuration value (sensitive values are masked).
+.TP
+.B help
+Display help information.
+.SH FILES
+.TP
+.I Botfile
+Project manifest file defining dependencies in TOML format.
+.TP
+.I Botfile.lock
+Lockfile recording exact installed versions (auto-generated).
+.TP
+.I ~/.bot/cache/
+Global cache directory for downloaded packages.
+.TP
+.I ~/.bot/config
+Configuration file storing settings like GitHub tokens.
+.TP
+.I addons/
+Project directory where dependencies are installed.
+.SH EXAMPLES
+.TP
+Initialize a new project:
+.B bot init
+.TP
+Add a dependency:
+.B bot add godotengine/godot-git-plugin v3.2.1
+.TP
+Install all dependencies:
+.B bot install
+.TP
+Configure GitHub token for private repos:
+.B bot config set github-token ghp_xxxxxxxxxxxx
+.TP
+Use environment variable for token:
+.B GITHUB_TOKEN=ghp_xxx bot install
+.TP
+Clear the cache:
+.B bot clean
+.SH BOTFILE FORMAT
+The Botfile uses TOML format:
+.PP
+.nf
+.RS
+[package]
+name = "my-project"
+version = "0.1.0"
+
+[deps]
+author/project = "v1.0.0"
+another/addon = "v2.3.1"
+.RE
+.fi
+.SH ENVIRONMENT
+.TP
+.B GITHUB_TOKEN
+GitHub Personal Access Token. Takes precedence over the config file value.
+Used for authenticating requests to private repositories.
+.TP
+.B HOME
+Used to locate the .bot directory for cache and configuration.
+.SH EXIT STATUS
+.TP
+.B 0
+Success
+.TP
+.B 1
+Error occurred (invalid command, network failure, etc.)
+.SH AUTHENTICATION
+For private repositories, bot supports GitHub Personal Access Tokens:
+.PP
+1. Create a token at https://github.com/settings/tokens with 'repo' scope
+.br
+2. Configure: bot config set github-token <token>
+.br
+3. Or use environment variable: GITHUB_TOKEN=<token> bot install
+.SH CACHING
+Bot maintains a global cache at ~/.bot/cache/ to avoid re-downloading packages.
+Each package is stored as: author-project-version.tar.gz
+.PP
+Cache behavior:
+.IP \(bu 2
+First install downloads from GitHub
+.IP \(bu 2
+Subsequent installs use cached files
+.IP \(bu 2
+Run 'bot clean' to clear the cache
+.SH BUGS
+Report bugs at: https://github.com/rdgd/bot/issues
+.SH AUTHOR
+Written by rdgd 
+.SH SEE ALSO
+.BR git (1),
+.BR cargo (1),
+.BR npm (1)
+.SH COPYRIGHT
+This is free software; see the source for copying conditions.
