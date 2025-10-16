@@ -1,6 +1,6 @@
 # Godotbot
 
-Your friendly helper robot for Godot projects - a CLI for managing Godot dependencies.
+A CLI for managing Godot packages. It's your friendly helper robot for Godot projects - it's godotbot.
 
 ## Table of Contents
 - [Overview](#overview)
@@ -167,7 +167,6 @@ bot add ramokz/phantom-camera v0.7.0
 **Behavior:**
 - Creates Botfile if it doesn't exist
 - Updates existing dependency versions
-- Validates package format (must contain `/`)
 
 ### `bot install`
 Download and install all dependencies from the Botfile.
@@ -222,7 +221,7 @@ Clear the global package cache.
 bot clean
 ```
 
-**Cache Location:** `~/.bot/cache`
+**Cache Location:** `$HOME/.bot/cache`
 
 Removes the entire cache directory to free disk space. The cache stores packages as `{author}-{project}-{version}.tar.gz`.
 
@@ -232,8 +231,6 @@ Install man page and shell completions.
 ```bash
 sudo bot install-completions
 ```
-
-**Requires:** sudo privileges
 
 **Installs:**
 - Man page to `/usr/local/share/man/man1/bot.1`
@@ -250,8 +247,6 @@ bot help
 # or simply
 bot
 ```
-
-Shows available commands, usage examples, and ASCII art banner.
 
 ## Environment Variables
 
