@@ -8,7 +8,7 @@ use crate::package::Package;
 pub fn init() {
    let f = fs::exists(paths::full_botfile_path()).unwrap();
    if f {
-       println!("Botfile detected. Nothing to do... goodbye!");
+       println!("Botfile detected. Nothing to do.");
    } else {
        println!("Creating Botfile");
        let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
