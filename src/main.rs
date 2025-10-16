@@ -1,6 +1,9 @@
 use std::env;
 use std::fs;
-use std::io::Write;
+use flate2::read::GzDecoder;
+use tar::{Archive, Entry};
+use std::path::Path;
+use std::io::{Write, self, BufReader, Read};
 
 #[derive(Debug)]
 enum Commands {
@@ -39,22 +42,117 @@ fn parse_args <T: Iterator>(a: T) -> std::result::Result<Vec<String>, CLIParseEr
     Ok(args)
 }
 
+fn full_toml_path () -> String {
+    format!("{}/bot.toml", env::current_dir().unwrap().display())
+}
+
 fn init() {
-   let f = fs::exists(format!("{}/bot.toml", env::current_dir().unwrap().display())).unwrap();
+   let f = fs::exists(full_toml_path()).unwrap();
    if f {
-       println!("bot.toml file already detected. no need to create another. goodbye!");
+       println!("bot.toml detected. nothing to do. goodbye!");
    } else {
        println!("NOT DETECTED. need to create the file");
-       let content = "[deps]";
+       let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
        let mut file = fs::File::create("bot.toml")
            .expect("Something went wrong creating the bot.toml file");
        file.write_all(content.as_bytes()).expect("couldn't write to the created file")
    }
 }
 
-fn install() {}
-fn add() {}
+#[derive(Debug)]
+struct Package {
+    author: String,
+    name: String,
+    version: String
+}
 
+impl Package {
+    fn from_str (s: &str) -> Self {
+        let (author, rest) = s.trim().split_once("/").unwrap();
+        let (name, rest) = rest.trim().split_once("=").unwrap();
+        let version = rest.trim();
+
+        Self {
+            author: author.trim().to_string(),
+            name: name.trim().to_string(),
+            version: version.trim()[1..version.len() - 1].to_string()
+        }
+    }
+
+    fn mk_url (&self) -> String {
+        format!("http://github.com/{}/{}/archive/refs/tags/{}.tar.gz", self.author, self.name, self.version)
+    }
+
+    fn mk_filename (&self) -> String {
+        format!("{}/{}.tar.gz", mk_addons_path(), self.name)
+    }
+
+    fn mk_dirname (&self) -> String {
+        format!("{}/{}/", mk_addons_path(), self.name)
+    }
+
+    fn download(&self) -> io::Result<()> {
+        let mut response = reqwest::blocking::get(&self.mk_url())?;
+        let mut file = fs::File::create(&self.mk_filename())?;
+        while let Some(chunk) = response.chunk().get() {
+            file.write_all(&chunk)?;
+        }
+        Ok(())
+    }
+    fn extract(&self) -> io::Result<()> {
+        let file = fs::File::open(&self.mk_filename())?;
+        let tar_gz = GzDecoder::new(file);
+        let mut archive = Archive::new(tar_gz);
+        archive.unpack(&self.mk_dirname())?;
+        Ok(())
+    }
+}
+
+fn mk_addons_path() -> String {
+    format!("{}/addons", env::current_dir().unwrap().display())
+}
+
+fn install() {
+  let conf = fs::read_to_string(full_toml_path()).unwrap();
+  let lines = conf.lines();
+  let mut in_section = false;
+  let mut packages = vec![];
+  for line in lines {
+      let l = line.trim();
+      if l == "[deps]" {
+          in_section = true;
+          continue;
+      } else if !in_section {
+          continue;
+      } else if l.starts_with("[") {
+          break;
+      } else {
+          packages.push(Package::from_str(l));
+      }
+  }
+  //check for addons dir, create if not exists
+  let addons_path_str = format!("{}/addons", env::current_dir().unwrap().display());
+  let addons_path = Path::new(&addons_path_str); 
+  if addons_path.exists() {
+      if addons_path.is_file() {
+          panic!("Can't unpack dependencies because you have a file named addons in the root of your project. addons should be a directory!");
+      } else {
+          println!("addons dir already exists");
+      }
+  } else {
+      println!("addons dir does not exist. creating...");
+      fs::create_dir(addons_path);
+      println!("addons dir created");
+  }
+
+  for package in packages {
+      package.download();
+  }
+
+  println!("{:?}", packages);
+}
+
+fn add() {}
 fn main() {
     let args = parse_args(env::args())
         .unwrap_or_else(|err| {

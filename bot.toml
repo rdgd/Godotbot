@@ -1,0 +1,7 @@
+[package]
+name = "my-project"
+version = "0.1.0"
+
+[deps]
+foo/bar = "0.2.3"
+asdf/mom = "1.0.0"
