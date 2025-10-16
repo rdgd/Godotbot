@@ -4,12 +4,14 @@ use flate2::read::GzDecoder;
 use tar::{Archive, Entry};
 use std::path::{Path, PathBuf};
 use std::io::{Write, self, BufReader, Read, copy};
+use indicatif::{ProgressBar, ProgressStyle};
 
 #[derive(Debug)]
 enum Commands {
     Init,
     Install,
-    Add
+    Add,
+    Clean
 }
 
 #[derive(Debug)]
@@ -24,6 +26,7 @@ impl Commands {
             "init" => Ok(Commands::Init),
             "install" => Ok(Commands::Install),
             "add" => Ok(Commands::Add),
+            "clean" => Ok(Commands::Clean),
             _ => Err(CLIParseError::CommandNotFound)
         }
     }
@@ -62,13 +65,13 @@ fn full_botfile_path () -> String {
 fn init() {
    let f = fs::exists(full_botfile_path()).unwrap();
    if f {
-       println!("Botfile detected. nothing to do. goodbye!");
+       println!("Botfile detected. Nothing to do... goodbye!");
    } else {
-       println!("NOT DETECTED. need to create the Botfile");
+       println!("Creating Botfile");
        let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
        let mut file = fs::File::create("Botfile")
            .expect("Something went wrong creating the Botfile");
-       file.write_all(content.as_bytes()).expect("couldn't write to the created file")
+       file.write_all(content.as_bytes()).expect("Created but couldn't write to the Botfile. It is likely empty or corrupted.")
    }
 }
 
@@ -93,9 +96,7 @@ impl Package {
     }
 
     fn mk_url (&self) -> String {
-        let foo = format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version);
-        println!("{foo}");
-        foo
+        format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version)
     }
 
     fn mk_filename (&self) -> String {
@@ -111,18 +112,44 @@ impl Package {
 
         // Check if already in cache
         if Path::new(&filename).exists() {
-            println!("Found {}-{}-{} in cache, skipping download", self.author, self.name, self.version);
+            println!("✓ Cache hit - {}-{}-{}", self.author, self.name, self.version);
             return Ok(());
         }
 
-        println!("Downloading {}/{} {}...", self.author, self.name, self.version);
+        println!("⬇ Downloading {}/{} {}...", self.author, self.name, self.version);
         let mut response = reqwest::blocking::get(self.mk_url())
             .unwrap()
             .error_for_status()
             .unwrap();
+
+        // Get content length for progress bar
+        let total_size = response.content_length().unwrap_or(0);
+
+        // Create progress bar
+        let pb = ProgressBar::new(total_size);
+        pb.set_style(
+            ProgressStyle::default_bar()
+                .template("{spinner:.green} [{elapsed_precise}] [{bar:40.cyan/blue}] {bytes}/{total_bytes} ({eta})")
+                .unwrap()
+                .progress_chars("#>-")
+        );
+
+        // Download with progress
         let mut file = fs::File::create(&filename)?;
-        copy(&mut response, &mut file)?;
-        println!("Downloaded to cache");
+        let mut downloaded: u64 = 0;
+        let mut buffer = [0; 8192]; // 8KB buffer
+
+        loop {
+            let bytes_read = response.read(&mut buffer)?;
+            if bytes_read == 0 {
+                break;
+            }
+            file.write_all(&buffer[..bytes_read])?;
+            downloaded += bytes_read as u64;
+            pb.set_position(downloaded);
+        }
+
+        pb.finish_with_message("✓ Downloaded to cache");
         Ok(())
     }
 
@@ -207,6 +234,23 @@ fn install() {
 }
 
 fn add() {}
+
+fn clean() {
+    let cache_path_str = mk_cache_path();
+    let cache_path = Path::new(&cache_path_str);
+
+    if !cache_path.exists() {
+        println!("Cache directory doesn't exist. Nothing to clean!");
+        return;
+    }
+
+    println!("Cleaning cache at {}...", cache_path.display());
+
+    match fs::remove_dir_all(cache_path) {
+        Ok(_) => println!("✓ Cache cleared successfully!"),
+        Err(e) => eprintln!("✗ Failed to clear cache: {}", e),
+    }
+}
 fn main() {
     print_banner();
 
@@ -224,6 +268,6 @@ fn main() {
         Commands::Init => init(),
         Commands::Install => install(),
         Commands::Add => add(),
+        Commands::Clean => clean(),
     }
-    println!("Hello, world! {:?}", command);
 }
