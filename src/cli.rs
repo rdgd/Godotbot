@@ -12,6 +12,9 @@ pub enum CLIParseError {
 pub enum CLIError {
     Parse(CLIParseError),
     Botfile(botfile::BotfileError),
+    Config(user::ConfigError),
+    User(user::UserError),
+    Manual(manual::ManualError),
 }
 
 impl std::fmt::Display for CLIError {
@@ -19,6 +22,9 @@ impl std::fmt::Display for CLIError {
         match self {
             CLIError::Parse(e) => write!(f, "{}", e),
             CLIError::Botfile(e) => write!(f, "{}", e),
+            CLIError::Config(e) => write!(f, "{}", e),
+            CLIError::User(e) => write!(f, "{}", e),
+            CLIError::Manual(e) => write!(f, "{}", e),
         }
     }
 }
@@ -28,6 +34,9 @@ impl std::error::Error for CLIError {
         match self {
             CLIError::Parse(e) => Some(e),
             CLIError::Botfile(e) => Some(e),
+            CLIError::Config(e) => Some(e),
+            CLIError::User(e) => Some(e),
+            CLIError::Manual(e) => Some(e),
         }
     }
 }
@@ -41,6 +50,24 @@ impl From<CLIParseError> for CLIError {
 impl From<botfile::BotfileError> for CLIError {
     fn from(err: botfile::BotfileError) -> Self {
         CLIError::Botfile(err)
+    }
+}
+
+impl From<user::ConfigError> for CLIError {
+    fn from(err: user::ConfigError) -> Self {
+        CLIError::Config(err)
+    }
+}
+
+impl From<user::UserError> for CLIError {
+    fn from(err: user::UserError) -> Self {
+        CLIError::User(err)
+    }
+}
+
+impl From<manual::ManualError> for CLIError {
+    fn from(err: manual::ManualError) -> Self {
+        CLIError::Manual(err)
     }
 }
 
@@ -83,12 +110,12 @@ impl Commands {
     pub fn call(&self, args: Vec<String>) -> Result<(), CLIError> {
         match self {
             Commands::Init => botfile::init()?,
-            Commands::Config => user::configure(args).map_err(CLIError::Parse)?,
+            Commands::Config => user::configure(args)?,
             Commands::Add => botfile::add(args)?,
-            Commands::Install => { botfile::install(args); },
-            Commands::Clean => { user::clean(); },
+            Commands::Install => botfile::install(args)?,
+            Commands::Clean => user::clean()?,
             Commands::Help => { manual::help(); },
-            Commands::InstallCompletions => { manual::install_completions(); }
+            Commands::InstallCompletions => manual::install_completions()?,
         }
         Ok(())
     }

@@ -6,6 +6,42 @@ use std::io;
 use crate::cli;
 
 #[derive(Debug)]
+pub enum UserError {
+    Io(io::Error),
+    Path(crate::paths::PathError),
+}
+
+impl std::fmt::Display for UserError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "IO error: {}", e),
+            Self::Path(e) => write!(f, "Path error: {}", e),
+        }
+    }
+}
+
+impl std::error::Error for UserError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            Self::Path(e) => Some(e),
+        }
+    }
+}
+
+impl From<io::Error> for UserError {
+    fn from(err: io::Error) -> Self {
+        UserError::Io(err)
+    }
+}
+
+impl From<crate::paths::PathError> for UserError {
+    fn from(err: crate::paths::PathError) -> Self {
+        UserError::Path(err)
+    }
+}
+
+#[derive(Debug)]
 enum ConfigSubcommand {
     Set,
     Get,
@@ -21,17 +57,14 @@ impl ConfigSubcommand {
     }
 }
 
-pub fn read_config() -> std::collections::HashMap<String, String> {
-    let config_path = paths::mk_config_path();
+pub fn read_config() -> Result<std::collections::HashMap<String, String>, UserError> {
+    let config_path = paths::mk_config_path()?;
 
     if !Path::new(&config_path).exists() {
-        return std::collections::HashMap::new();
+        return Ok(std::collections::HashMap::new());
     }
 
-    let content = match fs::read_to_string(&config_path) {
-        Ok(c) => c,
-        Err(_) => return std::collections::HashMap::new(),
-    };
+    let content = fs::read_to_string(&config_path)?;
 
     let mut config = std::collections::HashMap::new();
     for line in content.lines() {
@@ -39,12 +72,13 @@ pub fn read_config() -> std::collections::HashMap<String, String> {
             config.insert(key.trim().to_string(), value.trim().to_string());
         }
     }
-    config
+    Ok(config)
 }
 
-pub fn write_config(config: &std::collections::HashMap<String, String>) -> io::Result<()> {
-    let config_path = paths::mk_config_path();
-    let bot_dir = Path::new(&config_path).parent().unwrap();
+pub fn write_config(config: &std::collections::HashMap<String, String>) -> Result<(), UserError> {
+    let config_path = paths::mk_config_path()?;
+    let bot_dir = Path::new(&config_path).parent()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Cannot determine parent directory"))?;
 
     // Ensure .bot directory exists
     if !bot_dir.exists() {
@@ -60,15 +94,15 @@ pub fn write_config(config: &std::collections::HashMap<String, String>) -> io::R
     Ok(())
 }
 
-pub fn get_github_token() -> Option<String> {
+pub fn get_github_token() -> Result<Option<String>, UserError> {
     // First check environment variable
     if let Ok(token) = env::var("GITHUB_TOKEN") {
-        return Some(token);
+        return Ok(Some(token));
     }
 
     // Then check config file
-    let config = read_config();
-    config.get("github-token").cloned()
+    let config = read_config()?;
+    Ok(config.get("github-token").cloned())
 }
 
 fn mask_sensitive_value(key: &str, value: &str) -> String {
@@ -83,27 +117,22 @@ fn mask_sensitive_value(key: &str, value: &str) -> String {
     }
 }
 
-fn config_set(key: &str, value: &str) {
-    let mut cfg = read_config();
+fn config_set(key: &str, value: &str) -> Result<(), UserError> {
+    let mut cfg = read_config()?;
     cfg.insert(key.to_string(), value.to_string());
+    write_config(&cfg)?;
 
-    match write_config(&cfg) {
-        Ok(_) => {
-            if key == "github-token" {
-                println!("✓ GitHub token configured");
-                println!("  You can now install from private repositories");
-            } else {
-                println!("✓ Set {} = {}", key, value);
-            }
-        }
-        Err(e) => {
-            eprintln!("✗ Failed to write config: {}", e);
-        }
+    if key == "github-token" {
+        println!("✓ GitHub token configured");
+        println!("  You can now install from private repositories");
+    } else {
+        println!("✓ Set {} = {}", key, value);
     }
+    Ok(())
 }
 
-fn config_get(key: &str) {
-    let cfg = read_config();
+fn config_get(key: &str) -> Result<(), UserError> {
+    let cfg = read_config()?;
 
     if let Some(value) = cfg.get(key) {
         let display_value = mask_sensitive_value(key, value);
@@ -111,59 +140,82 @@ fn config_get(key: &str) {
     } else {
         println!("{} is not set", key);
     }
+    Ok(())
 }
 
-pub fn configure(args: Vec<String>) -> Result<(), cli::CLIParseError> {
+#[derive(Debug)]
+pub enum ConfigError {
+    NoSubcommand,
+    UnknownSubcommand(String),
+    MissingArguments,
+    User(UserError),
+}
+
+impl std::fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoSubcommand => write!(f, "'config' command requires a subcommand\n  Usage: bot config set <key> <value>"),
+            Self::UnknownSubcommand(s) => write!(f, "Unknown config subcommand '{}'\n  Available: set, get", s),
+            Self::MissingArguments => write!(f, "Missing required arguments"),
+            Self::User(e) => write!(f, "{}", e),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::User(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<UserError> for ConfigError {
+    fn from(err: UserError) -> Self {
+        ConfigError::User(err)
+    }
+}
+
+pub fn configure(args: Vec<String>) -> Result<(), ConfigError> {
     if args.len() < 3 {
-        eprintln!("✗ Error: 'config' command requires a subcommand");
-        eprintln!("  Usage: bot config set <key> <value>");
-        return Err(cli::CLIParseError::NoArgument);
+        return Err(ConfigError::NoSubcommand);
     }
 
-    let subcommand = match ConfigSubcommand::from_str(&args[2]) {
-        Ok(cmd) => cmd,
-        Err(e) => {
-            eprintln!("✗ Error: Unknown config subcommand '{}'", &args[2]);
-            eprintln!("  Available: set, get");
-            return Err(e);
-        }
-    };
+    let subcommand = ConfigSubcommand::from_str(&args[2])
+        .map_err(|_| ConfigError::UnknownSubcommand(args[2].clone()))?;
 
     match subcommand {
         ConfigSubcommand::Set => {
             if args.len() < 5 {
-                eprintln!("✗ Error: 'config set' requires key and value");
                 eprintln!("  Usage: bot config set github-token ghp_xxxxxxxxxxxx");
-                return Err(cli::CLIParseError::NoArgument);
+                return Err(ConfigError::MissingArguments);
             }
-            config_set(&args[3], &args[4]);
+            config_set(&args[3], &args[4])?;
             Ok(())
         }
         ConfigSubcommand::Get => {
             if args.len() < 4 {
-                eprintln!("✗ Error: 'config get' requires a key");
                 eprintln!("  Usage: bot config get github-token");
-                return Err(cli::CLIParseError::NoArgument);
+                return Err(ConfigError::MissingArguments);
             }
-            config_get(&args[3]);
+            config_get(&args[3])?;
             Ok(())
         }
     }
 }
 
-pub fn clean() {
-    let cache_path_str = paths::mk_cache_path();
+pub fn clean() -> Result<(), UserError> {
+    let cache_path_str = paths::mk_cache_path()?;
     let cache_path = Path::new(&cache_path_str);
 
     if !cache_path.exists() {
         println!("Cache directory doesn't exist. Nothing to clean!");
-        return;
+        return Ok(());
     }
 
     println!("Cleaning cache at {}...", cache_path.display());
-
-    match fs::remove_dir_all(cache_path) {
-        Ok(_) => println!("✓ Cache cleared successfully!"),
-        Err(e) => eprintln!("✗ Failed to clear cache: {}", e),
-    }
+    fs::remove_dir_all(cache_path)?;
+    println!("✓ Cache cleared successfully!");
+    Ok(())
 }
