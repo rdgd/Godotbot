@@ -86,7 +86,7 @@ jobs:
             artifacts/bot-linux-amd64/*
             artifacts/bot-macos-amd64/*
             artifacts/bot-macos-arm64/*
-            artifacts/bot-windows-amd64.exe/*
+            artifacts/bot-windows-amd64.exe
           body: |
             ## Installation
 
