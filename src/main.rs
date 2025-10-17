@@ -5,6 +5,7 @@ mod package;
 mod user;
 mod manual;
 mod cli;
+mod traits;
 
 fn main() {
     cli::print_banner();
@@ -15,5 +16,11 @@ fn main() {
             std::process::exit(1)
         });
 
-    command.call(args);
+    match command.call(args) {
+        Ok(_) => (),
+        Err(err) => {
+            cli::fail(err);
+            std::process::exit(1);
+        }
+    }
 }

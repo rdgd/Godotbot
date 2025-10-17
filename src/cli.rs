@@ -1,16 +1,28 @@
 use crate::manual;
 use crate::user;
 use crate::botfile;
+use crate::traits;
 
 #[derive(Debug)]
 pub enum CLIParseError {
     CommandNotFound,
+    FailedToCreateBotfile,
+    FailedToWriteBotfileContent,
+    MissingBotfile,
+    NoAddArgument,
+    BadFormat,
     NoArgument
 }
 
-impl CLIParseError {
-    pub fn message(&self) -> &str {
+impl traits::Explain for CLIParseError {
+    fn message(&self) -> &str {
         match self {
+            Self::MissingBotfile => "✗ Error: Botfile not found. Run 'bot init' first.",
+            Self::NoAddArgument => "✗ Error: 'add' command requires two arguments: <author/project> <version>
+                \nUsage: bot add author/project v1.0.0",
+            Self::FailedToWriteBotfileContent => "✗ Error: Couldn't write to Botfile",
+            Self::FailedToCreateBotfile => "✗ Error: Couldn't create Botfile",
+            Self::BadFormat => "✗ Error: Package must be in format 'author/project'",
             Self::CommandNotFound =>  "✗ Error: Unknown command",
             Self::NoArgument => "✗ Error: No command provided"
         }
@@ -42,18 +54,17 @@ impl Commands {
         }
     }
 
-    pub fn call(&self, args: Vec<String>) {
+    pub fn call<E: traits::Explain>(&self, args: Vec<String>) {
+        // TODO: Finish returning results from these functions
         match self {
             Commands::Init => botfile::init(),
-            Commands::Add => botfile::add(args),
-            Commands::Install => botfile::install(args),
-            Commands::Clean => user::clean(),
             Commands::Config => user::configure(args),
-            Commands::Help => manual::help(),
-            Commands::InstallCompletions => manual::install_completions()
+            Commands::Add => { botfile::add(args); Ok(()) },
+            Commands::Install => { botfile::install(args); Ok(()) },
+            Commands::Clean => { user::clean(); Ok(()) },
+            Commands::Help => { manual::help(); Ok(()) },
+            Commands::InstallCompletions => {manual::install_completions(); Ok(()) }
         }
-
-        
     }
 }
 
@@ -77,7 +88,7 @@ pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<Strin
     }
 }
 
-pub fn fail (e: CLIParseError) {
+pub fn fail <E: std::fmt::Debug + traits::Explain> (e: E) {
     eprintln!("Error: {:?} \n {}", e, e.message()); 
     manual::help();
 }
