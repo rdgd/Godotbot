@@ -6,24 +6,40 @@ use crate::traits;
 #[derive(Debug)]
 pub enum CLIParseError {
     CommandNotFound,
-    FailedToCreateBotfile,
-    FailedToWriteBotfileContent,
-    MissingBotfile,
-    NoAddArgument,
-    BadFormat,
     NoArgument
+}
+
+#[derive(Debug)]
+pub enum CLIError {
+    Parse(CLIParseError),
+    Botfile(botfile::BotfileError),
+}
+
+impl traits::Explain for CLIError {
+    fn message(&self) -> &str {
+        match self {
+            CLIError::Parse(e) => e.message(),
+            CLIError::Botfile(e) => e.message(),
+        }
+    }
+}
+
+impl From<CLIParseError> for CLIError {
+    fn from(err: CLIParseError) -> Self {
+        CLIError::Parse(err)
+    }
+}
+
+impl From<botfile::BotfileError> for CLIError {
+    fn from(err: botfile::BotfileError) -> Self {
+        CLIError::Botfile(err)
+    }
 }
 
 impl traits::Explain for CLIParseError {
     fn message(&self) -> &str {
         match self {
-            Self::MissingBotfile => "✗ Error: Botfile not found. Run 'bot init' first.",
-            Self::NoAddArgument => "✗ Error: 'add' command requires two arguments: <author/project> <version>
-                \nUsage: bot add author/project v1.0.0",
-            Self::FailedToWriteBotfileContent => "✗ Error: Couldn't write to Botfile",
-            Self::FailedToCreateBotfile => "✗ Error: Couldn't create Botfile",
-            Self::BadFormat => "✗ Error: Package must be in format 'author/project'",
-            Self::CommandNotFound =>  "✗ Error: Unknown command",
+            Self::CommandNotFound => "✗ Error: Unknown command",
             Self::NoArgument => "✗ Error: No command provided"
         }
     }
@@ -54,17 +70,17 @@ impl Commands {
         }
     }
 
-    pub fn call<E: traits::Explain>(&self, args: Vec<String>) {
-        // TODO: Finish returning results from these functions
+    pub fn call(&self, args: Vec<String>) -> Result<(), CLIError> {
         match self {
-            Commands::Init => botfile::init(),
-            Commands::Config => user::configure(args),
-            Commands::Add => { botfile::add(args); Ok(()) },
-            Commands::Install => { botfile::install(args); Ok(()) },
-            Commands::Clean => { user::clean(); Ok(()) },
-            Commands::Help => { manual::help(); Ok(()) },
-            Commands::InstallCompletions => {manual::install_completions(); Ok(()) }
+            Commands::Init => botfile::init()?,
+            Commands::Config => user::configure(args).map_err(CLIError::Parse)?,
+            Commands::Add => botfile::add(args)?,
+            Commands::Install => { botfile::install(args); },
+            Commands::Clean => { user::clean(); },
+            Commands::Help => { manual::help(); },
+            Commands::InstallCompletions => { manual::install_completions(); }
         }
+        Ok(())
     }
 }
 

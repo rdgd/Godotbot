@@ -5,6 +5,7 @@ use crate::paths;
 use crate::package::Package;
 use crate::traits;
 
+#[derive(Debug)]
 pub enum BotfileError {
     FailedToCreateBotfile,
     FailedToWriteBotfileContent,
