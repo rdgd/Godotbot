@@ -11,6 +11,7 @@ enum ConfigSubcommand {
 }
 
 impl ConfigSubcommand {
+    // TODO: Return result instead.
     fn from_str(s: &str) -> Option<Self> {
         match s {
             "set" => Some(ConfigSubcommand::Set),
