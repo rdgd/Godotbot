@@ -1,5 +1,4 @@
 use std::fs;
-use std::env;
 use std::io::Write;
 use std::path::Path;
 use crate::paths;
@@ -90,6 +89,7 @@ fn ensure_addons_directory() {
     }
 }
 
+// TODO: Return and handle errors top level
 pub fn init() {
    let f = fs::exists(paths::full_botfile_path()).unwrap();
    if f {
@@ -103,9 +103,8 @@ pub fn init() {
    }
 }
 
-pub fn add() {
-    let args: Vec<String> = env::args().collect();
-
+// TODO: Return and handle errors top level
+pub fn add(args: Vec<String>) {
     if args.len() < 4 {
         eprintln!("✗ Error: 'add' command requires two arguments: <author/project> <version>");
         eprintln!("  Usage: bot add author/project v1.0.0");
@@ -146,12 +145,17 @@ pub fn add() {
     }
 }
 
-pub fn install() {
-    let botfile_path = paths::full_botfile_path();
+pub fn install(args: Vec<String>) {
+    let custom_botfile = !args.is_empty();
+    let botfile_path = if custom_botfile { args[0].clone() } else { paths::full_botfile_path() };
 
     if !Path::new(&botfile_path).exists() {
-        eprintln!("✗ Error: Botfile not found in current directory");
-        eprintln!("  Run 'bot init' to create one");
+        if custom_botfile {
+            eprint!("Botfile at specified path {} not found!", botfile_path)
+        } else {
+            eprintln!("✗ Error: Botfile not found in current directory");
+            eprintln!("  Run 'bot init' to create one");
+        }
         return;
     }
 
