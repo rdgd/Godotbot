@@ -1,6 +1,7 @@
 # Godotbot
 
 [![](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
+
 A CLI for managing Godot packages. It's your friendly helper robot for Godot projects - it's godotbot.
 
 ## Table of Contents
