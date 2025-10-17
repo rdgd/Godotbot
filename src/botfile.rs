@@ -16,6 +16,8 @@ pub enum BotfileError {
     Path(crate::paths::PathError),
     AddonsFileExists { path: String },
     FailedToCreateDirectory { path: String, source: std::io::Error },
+    GodotAddons(crate::godot_addons::GodotAddonsError),
+    GodotProject(crate::godot_project::GodotProjectError),
 }
 
 impl std::fmt::Display for BotfileError {
@@ -41,6 +43,10 @@ impl std::fmt::Display for BotfileError {
                 write!(f, "Can't unpack dependencies because you have a file named 'addons' at '{}'. The addons directory should be a directory, not a file!", path),
             Self::FailedToCreateDirectory { path, source } =>
                 write!(f, "Failed to create directory '{}': {}", path, source),
+            Self::GodotAddons(e) =>
+                write!(f, "{}", e),
+            Self::GodotProject(e) =>
+                write!(f, "{}", e),
         }
     }
 }
@@ -54,6 +60,8 @@ impl std::error::Error for BotfileError {
             Self::IoError { source, .. } => Some(source),
             Self::FailedToCreateDirectory { source, .. } => Some(source),
             Self::Path(e) => Some(e),
+            Self::GodotAddons(e) => Some(e),
+            Self::GodotProject(e) => Some(e),
             _ => None,
         }
     }
@@ -62,6 +70,18 @@ impl std::error::Error for BotfileError {
 impl From<crate::paths::PathError> for BotfileError {
     fn from(err: crate::paths::PathError) -> Self {
         BotfileError::Path(err)
+    }
+}
+
+impl From<crate::godot_addons::GodotAddonsError> for BotfileError {
+    fn from(err: crate::godot_addons::GodotAddonsError) -> Self {
+        BotfileError::GodotAddons(err)
+    }
+}
+
+impl From<crate::godot_project::GodotProjectError> for BotfileError {
+    fn from(err: crate::godot_project::GodotProjectError) -> Self {
+        BotfileError::GodotProject(err)
     }
 }
 
@@ -160,6 +180,29 @@ fn ensure_addons_directory() -> Result<(), BotfileError> {
     Ok(())
 }
 
+fn get_project_name(botfile_path: &str) -> Result<String, BotfileError> {
+    let content = fs::read_to_string(botfile_path)
+        .map_err(|e| BotfileError::CouldNotReadBotfile {
+            path: botfile_path.to_string(),
+            source: e,
+        })?;
+
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("name") && trimmed.contains('=') {
+            if let Some(equals_pos) = trimmed.find('=') {
+                let value = trimmed[equals_pos + 1..].trim();
+                // Remove quotes if present
+                let name = value.trim_matches('"').trim_matches('\'');
+                return Ok(name.to_string());
+            }
+        }
+    }
+
+    // Fallback to current directory name if not found
+    paths::get_current_dir_name().map_err(|e| e.into())
+}
+
 pub fn init() -> Result<(), BotfileError> {
    let botfile_path = paths::full_botfile_path()?;
    let exists = fs::exists(&botfile_path).map_err(|e| BotfileError::IoError {
@@ -167,12 +210,10 @@ pub fn init() -> Result<(), BotfileError> {
        source: e,
    })?;
 
-   if exists {
-       println!("Botfile detected. Nothing to do.");
-       Ok(())
-   } else {
+   let project_name = if !exists {
        println!("Creating Botfile");
-       let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
+       let dir_name = paths::get_current_dir_name()?;
+       let content = format!("[package]\nname = \"{}\"\nversion = \"0.1.0\"\n\n[deps]", dir_name);
        let mut file = fs::File::create("Botfile")
            .map_err(|e| BotfileError::FailedToCreateBotfile {
                path: "Botfile".to_string(),
@@ -184,9 +225,28 @@ pub fn init() -> Result<(), BotfileError> {
                path: "Botfile".to_string(),
                source: e,
            })?;
+       println!("✓ Botfile created");
+       dir_name
+   } else {
+       println!("Botfile already exists");
+       get_project_name(&botfile_path)?
+   };
 
-       Ok(())
-   }
+   // Create addons directory and extract Godot addons
+   ensure_addons_directory()?;
+
+   println!("Installing Godot editor plugins...");
+   let addons_path = paths::mk_addons_path()?;
+   crate::godot_addons::extract_addons(&addons_path)?;
+   println!("✓ Installed require addon");
+   println!("✓ Installed godotbot addon");
+
+   // Create or update project.godot
+   println!("Configuring project.godot...");
+   crate::godot_project::ensure_project_godot(&project_name)?;
+   println!("✓ project.godot configured");
+
+   Ok(())
 }
 
 pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
