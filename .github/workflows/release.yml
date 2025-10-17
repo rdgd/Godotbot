@@ -98,8 +98,5 @@ jobs:
             2. Rename to `bot.exe`
             3. Move to a directory in your PATH (e.g., `C:\Program Files\bot\`)
             4. Run `bot install-completions` to install man page (WSL/Git Bash)
-
-            ## What's New
-            See CHANGELOG.md for details.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
