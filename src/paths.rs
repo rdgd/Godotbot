@@ -1,19 +1,46 @@
 use std::env;
+use std::io;
 
-pub fn full_botfile_path () -> String {
-    format!("{}/Botfile", env::current_dir().unwrap().display())
+#[derive(Debug)]
+pub enum PathError {
+    HomeNotSet,
+    CurrentDirError(io::Error),
 }
 
-pub fn mk_addons_path() -> String {
-    format!("{}/addons", env::current_dir().unwrap().display())
+impl std::fmt::Display for PathError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::HomeNotSet => write!(f, "HOME environment variable not set"),
+            Self::CurrentDirError(e) => write!(f, "Failed to get current directory: {}", e),
+        }
+    }
 }
 
-pub fn mk_cache_path() -> String {
-    let home = env::var("HOME").expect("HOME environment variable not set");
-    format!("{}/.bot/cache", home)
+impl std::error::Error for PathError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::HomeNotSet => None,
+            Self::CurrentDirError(e) => Some(e),
+        }
+    }
 }
 
-pub fn mk_config_path() -> String {
-    let home = env::var("HOME").expect("HOME environment variable not set");
-    format!("{}/.bot/config", home)
+pub fn full_botfile_path() -> Result<String, PathError> {
+    let current_dir = env::current_dir().map_err(PathError::CurrentDirError)?;
+    Ok(format!("{}/Botfile", current_dir.display()))
+}
+
+pub fn mk_addons_path() -> Result<String, PathError> {
+    let current_dir = env::current_dir().map_err(PathError::CurrentDirError)?;
+    Ok(format!("{}/addons", current_dir.display()))
+}
+
+pub fn mk_cache_path() -> Result<String, PathError> {
+    let home = env::var("HOME").map_err(|_| PathError::HomeNotSet)?;
+    Ok(format!("{}/.bot/cache", home))
+}
+
+pub fn mk_config_path() -> Result<String, PathError> {
+    let home = env::var("HOME").map_err(|_| PathError::HomeNotSet)?;
+    Ok(format!("{}/.bot/config", home))
 }

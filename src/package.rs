@@ -43,12 +43,14 @@ impl Package {
         format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version)
     }
 
-    fn mk_filename (&self) -> String {
-        format!("{}/{}-{}-{}.tar.gz", paths::mk_cache_path(), self.author, self.name, self.version)
+    fn mk_filename(&self) -> Result<String, crate::paths::PathError> {
+        let cache_path = paths::mk_cache_path()?;
+        Ok(format!("{}/{}-{}-{}.tar.gz", cache_path, self.author, self.name, self.version))
     }
 
-    fn mk_dirname (&self) -> String {
-        format!("{}/{}/", paths::mk_addons_path(), self.name)
+    fn mk_dirname(&self) -> Result<String, crate::paths::PathError> {
+        let addons_path = paths::mk_addons_path()?;
+        Ok(format!("{}/{}/", addons_path, self.name))
     }
 
     fn create_progress_bar(total_size: u64) -> ProgressBar {
@@ -66,8 +68,14 @@ impl Package {
         let client = reqwest::blocking::Client::new();
         let mut request = client.get(self.mk_url());
 
-        if let Some(token) = user::get_github_token() {
-            request = request.header("Authorization", format!("Bearer {}", token));
+        match user::get_github_token() {
+            Ok(Some(token)) => {
+                request = request.header("Authorization", format!("Bearer {}", token));
+            }
+            Ok(None) => {}, // No token configured
+            Err(e) => {
+                eprintln!("⚠ Warning: Failed to read GitHub token: {}", e);
+            }
         }
 
         let response = request.send()
@@ -107,7 +115,8 @@ impl Package {
     }
 
     pub fn download(&self) -> io::Result<()> {
-        let filename = self.mk_filename();
+        let filename = self.mk_filename()
+            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
 
         if Path::new(&filename).exists() {
             println!("✓ Cache hit - {}-{}-{}", self.author, self.name, self.version);
@@ -123,11 +132,15 @@ impl Package {
     }
 
     pub fn extract(&self) -> io::Result<()> {
-        let file = fs::File::open(self.mk_filename())?;
+        let filename = self.mk_filename()
+            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        let file = fs::File::open(&filename)?;
         let tar_gz = GzDecoder::new(file);
         let mut archive = Archive::new(tar_gz);
 
-        let dest = PathBuf::from(self.mk_dirname());
+        let dirname = self.mk_dirname()
+            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        let dest = PathBuf::from(dirname);
 
         for entry_result in archive.entries()? {
             let mut entry = entry_result?;

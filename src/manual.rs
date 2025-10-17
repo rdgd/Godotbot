@@ -1,5 +1,40 @@
 use std::fs;
 use std::path::Path;
+use std::io;
+
+#[derive(Debug)]
+pub enum ManualError {
+    Io(io::Error),
+    PermissionDenied,
+}
+
+impl std::fmt::Display for ManualError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "{}", e),
+            Self::PermissionDenied => write!(f, "Permission denied. Try running with sudo: sudo bot install-completions"),
+        }
+    }
+}
+
+impl std::error::Error for ManualError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            Self::PermissionDenied => None,
+        }
+    }
+}
+
+impl From<io::Error> for ManualError {
+    fn from(err: io::Error) -> Self {
+        if err.kind() == io::ErrorKind::PermissionDenied {
+            ManualError::PermissionDenied
+        } else {
+            ManualError::Io(err)
+        }
+    }
+}
 
 pub fn help() {
   println!("\n📚 GODOBOT - Goes and does things for your Godot projects. Good little bot!\n");
@@ -24,7 +59,7 @@ pub fn help() {
   println!("  bot clean\n");
 }
 
-pub fn install_completions() {
+pub fn install_completions() -> Result<(), ManualError> {
     // Embedded man page content
     const MAN_PAGE: &str = include_str!("../bot.1");
 
@@ -35,47 +70,31 @@ pub fn install_completions() {
 
     // Check if we have write permissions
     if !Path::new(man_dir).exists() {
-        match fs::create_dir_all(man_dir) {
-            Ok(_) => {},
-            Err(e) => {
-                eprintln!("✗ Error: Cannot create directory {}", man_dir);
-                eprintln!("  {}", e);
-                eprintln!("  Try running with sudo: sudo bot install-completions");
-                return;
-            }
-        }
+        fs::create_dir_all(man_dir)?;
     }
 
     // Write man page
-    match fs::write(&man_path, MAN_PAGE) {
-        Ok(_) => {
-            println!("✓ Man page installed to {}", man_path);
+    fs::write(&man_path, MAN_PAGE)?;
+    println!("✓ Man page installed to {}", man_path);
 
-            // Update man database
-            println!("Updating man database...");
-            let output = std::process::Command::new("mandb")
-                .output();
+    // Update man database
+    println!("Updating man database...");
+    let output = std::process::Command::new("mandb").output();
 
-            match output {
-                Ok(result) => {
-                    if result.status.success() {
-                        println!("✓ Man database updated");
-                    } else {
-                        println!("⚠ Warning: mandb command failed (this is usually okay)");
-                    }
-                }
-                Err(_) => {
-                    println!("⚠ Warning: Could not run mandb (this is usually okay)");
-                }
+    match output {
+        Ok(result) => {
+            if result.status.success() {
+                println!("✓ Man database updated");
+            } else {
+                println!("⚠ Warning: mandb command failed (this is usually okay)");
             }
-
-            println!("\n✓ Installation complete!");
-            println!("  Try: man bot");
         }
-        Err(e) => {
-            eprintln!("✗ Error: Cannot write to {}", man_path);
-            eprintln!("  {}", e);
-            eprintln!("  Try running with sudo: sudo bot install-completions");
+        Err(_) => {
+            println!("⚠ Warning: Could not run mandb (this is usually okay)");
         }
     }
+
+    println!("\n✓ Installation complete!");
+    println!("  Try: man bot");
+    Ok(())
 }
