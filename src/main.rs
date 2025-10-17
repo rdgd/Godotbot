@@ -5,7 +5,6 @@ mod package;
 mod user;
 mod manual;
 mod cli;
-mod traits;
 
 fn main() {
     cli::print_banner();

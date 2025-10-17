@@ -1,7 +1,6 @@
 use crate::manual;
 use crate::user;
 use crate::botfile;
-use crate::traits;
 
 #[derive(Debug)]
 pub enum CLIParseError {
@@ -15,11 +14,20 @@ pub enum CLIError {
     Botfile(botfile::BotfileError),
 }
 
-impl traits::Explain for CLIError {
-    fn message(&self) -> &str {
+impl std::fmt::Display for CLIError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CLIError::Parse(e) => e.message(),
-            CLIError::Botfile(e) => e.message(),
+            CLIError::Parse(e) => write!(f, "{}", e),
+            CLIError::Botfile(e) => write!(f, "{}", e),
+        }
+    }
+}
+
+impl std::error::Error for CLIError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            CLIError::Parse(e) => Some(e),
+            CLIError::Botfile(e) => Some(e),
         }
     }
 }
@@ -36,14 +44,16 @@ impl From<botfile::BotfileError> for CLIError {
     }
 }
 
-impl traits::Explain for CLIParseError {
-    fn message(&self) -> &str {
+impl std::fmt::Display for CLIParseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::CommandNotFound => "✗ Error: Unknown command",
-            Self::NoArgument => "✗ Error: No command provided"
+            Self::CommandNotFound => write!(f, "Unknown command"),
+            Self::NoArgument => write!(f, "No command provided")
         }
     }
 }
+
+impl std::error::Error for CLIParseError {}
 
 #[derive(Debug)]
 pub enum Commands {
@@ -104,8 +114,8 @@ pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<Strin
     }
 }
 
-pub fn fail <E: std::fmt::Debug + traits::Explain> (e: E) {
-    eprintln!("Error: {:?} \n {}", e, e.message()); 
+pub fn fail<E: std::fmt::Display>(e: E) {
+    eprintln!("✗ Error: {}", e);
     manual::help();
 }
 

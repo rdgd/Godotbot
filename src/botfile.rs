@@ -3,7 +3,6 @@ use std::io::Write;
 use std::path::Path;
 use crate::paths;
 use crate::package::Package;
-use crate::traits;
 
 #[derive(Debug)]
 pub enum BotfileError {
@@ -15,19 +14,20 @@ pub enum BotfileError {
     BadFormat
 }
 
-impl traits::Explain for BotfileError {
-    fn message(&self) -> &str {
+impl std::fmt::Display for BotfileError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::FailedToCreateBotfile =>  "✗ Error: Couldn't create Botfile",
-            Self::CouldNotReadBotfile => "✗ Error: Couldn't read Botfile", 
-            Self::FailedToWriteBotfileContent =>  "✗ Error: Couldn't write to Botfile",
-            Self::NoAddArgument => "✗ Error: 'add' command requires two arguments: <author/project> <version>
-                \nUsage: bot add author/project v1.0.0",
-            Self::MissingBotfile =>  "✗ Error: Botfile not found. Run 'bot init' first.",
-            Self::BadFormat => "✗ Error: Package must be in format 'author/project'"  
+            Self::FailedToCreateBotfile => write!(f, "Couldn't create Botfile"),
+            Self::CouldNotReadBotfile => write!(f, "Couldn't read Botfile"),
+            Self::FailedToWriteBotfileContent => write!(f, "Couldn't write to Botfile"),
+            Self::NoAddArgument => write!(f, "'add' command requires two arguments: <author/project> <version>\nUsage: bot add author/project v1.0.0"),
+            Self::MissingBotfile => write!(f, "Botfile not found. Run 'bot init' first."),
+            Self::BadFormat => write!(f, "Package must be in format 'author/project'")
         }
     }
 }
+
+impl std::error::Error for BotfileError {}
 
 fn validate_package_spec(package_spec: &str) -> bool {
     package_spec.contains('/')
