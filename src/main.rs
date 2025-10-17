@@ -7,6 +7,8 @@ mod manual;
 mod cli;
 mod godot_addons;
 mod godot_project;
+mod logger;
+mod github;
 
 fn main() {
     cli::print_banner();
