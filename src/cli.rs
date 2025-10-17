@@ -90,7 +90,12 @@ pub enum Commands {
     Clean,
     Help,
     Config,
-    InstallCompletions
+    InstallCompletions,
+    List,
+    Remove,
+    Verify,
+    Outdated,
+    Update,
 }
 
 impl Commands {
@@ -103,6 +108,11 @@ impl Commands {
             "config" => Ok(Commands::Config),
             "help" => Ok(Commands::Help),
             "install-completions" => Ok(Commands::InstallCompletions),
+            "list" => Ok(Commands::List),
+            "remove" => Ok(Commands::Remove),
+            "verify" => Ok(Commands::Verify),
+            "outdated" => Ok(Commands::Outdated),
+            "update" => Ok(Commands::Update),
             _ => Err(CLIParseError::CommandNotFound)
         }
     }
@@ -116,6 +126,11 @@ impl Commands {
             Commands::Clean => user::clean()?,
             Commands::Help => { manual::help(); },
             Commands::InstallCompletions => manual::install_completions()?,
+            Commands::List => botfile::list()?,
+            Commands::Remove => botfile::remove(args)?,
+            Commands::Verify => botfile::verify()?,
+            Commands::Outdated => botfile::outdated()?,
+            Commands::Update => botfile::update(args)?,
         }
         Ok(())
     }
@@ -134,15 +149,39 @@ pub fn print_banner() {
 }
 
 pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<String>), CLIParseError> {
-    if args.len() == 1 { return Err(CLIParseError::NoArgument); } 
-    match Commands::from_str(&args[1]) {
-        Ok(command) => Ok((command, args[2..].to_vec())),
+    if args.len() == 1 { return Err(CLIParseError::NoArgument); }
+
+    let mut log_level = crate::logger::LogLevel::Normal;
+    let mut idx = 1;
+
+    while idx < args.len() {
+        match args[idx].as_str() {
+            "--verbose" | "-v" => {
+                log_level = crate::logger::LogLevel::Verbose;
+                idx += 1;
+            }
+            "--quiet" | "-q" => {
+                log_level = crate::logger::LogLevel::Quiet;
+                idx += 1;
+            }
+            _ => break,
+        }
+    }
+
+    crate::logger::init(log_level);
+
+    if idx >= args.len() {
+        return Err(CLIParseError::NoArgument);
+    }
+
+    match Commands::from_str(&args[idx]) {
+        Ok(cmd) => Ok((cmd, args[idx + 1..].to_vec())),
         Err(e) => Err(e)
     }
 }
 
 pub fn fail<E: std::fmt::Display>(e: E) {
-    eprintln!("✗ Error: {}", e);
+    crate::logger::error(&format!("{}", e));
     manual::help();
 }
 
