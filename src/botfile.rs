@@ -6,29 +6,41 @@ use crate::package::Package;
 
 #[derive(Debug)]
 pub enum BotfileError {
-    FailedToCreateBotfile,
-    FailedToWriteBotfileContent,
+    FailedToCreateBotfile { path: String, source: std::io::Error },
+    FailedToWriteBotfile { path: String, source: std::io::Error },
     NoAddArgument,
-    MissingBotfile,
-    CouldNotReadBotfile,
-    BadFormat,
-    Io(std::io::Error),
+    MissingBotfile { path: String },
+    CouldNotReadBotfile { path: String, source: std::io::Error },
+    BadFormat { package: String },
+    IoError { context: String, source: std::io::Error },
     Path(crate::paths::PathError),
-    AddonsFileExists,
+    AddonsFileExists { path: String },
+    FailedToCreateDirectory { path: String, source: std::io::Error },
 }
 
 impl std::fmt::Display for BotfileError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::FailedToCreateBotfile => write!(f, "Couldn't create Botfile"),
-            Self::CouldNotReadBotfile => write!(f, "Couldn't read Botfile"),
-            Self::FailedToWriteBotfileContent => write!(f, "Couldn't write to Botfile"),
-            Self::NoAddArgument => write!(f, "'add' command requires two arguments: <author/project> <version>\nUsage: bot add author/project v1.0.0"),
-            Self::MissingBotfile => write!(f, "Botfile not found. Run 'bot init' first."),
-            Self::BadFormat => write!(f, "Package must be in format 'author/project'"),
-            Self::Io(e) => write!(f, "IO error: {}", e),
-            Self::Path(e) => write!(f, "Path error: {}", e),
-            Self::AddonsFileExists => write!(f, "Can't unpack dependencies because you have a file named 'addons' in the root of your project. The addons directory should be a directory, not a file!"),
+            Self::FailedToCreateBotfile { path, source } =>
+                write!(f, "Couldn't create Botfile at '{}': {}", path, source),
+            Self::CouldNotReadBotfile { path, source } =>
+                write!(f, "Couldn't read Botfile at '{}': {}", path, source),
+            Self::FailedToWriteBotfile { path, source } =>
+                write!(f, "Couldn't write to Botfile at '{}': {}", path, source),
+            Self::NoAddArgument =>
+                write!(f, "'add' command requires two arguments: <author/project> <version>\nUsage: bot add author/project v1.0.0"),
+            Self::MissingBotfile { path } =>
+                write!(f, "Botfile not found at '{}'. Run 'bot init' first.", path),
+            Self::BadFormat { package } =>
+                write!(f, "Package '{}' must be in format 'author/project'", package),
+            Self::IoError { context, source } =>
+                write!(f, "{}: {}", context, source),
+            Self::Path(e) =>
+                write!(f, "{}", e),
+            Self::AddonsFileExists { path } =>
+                write!(f, "Can't unpack dependencies because you have a file named 'addons' at '{}'. The addons directory should be a directory, not a file!", path),
+            Self::FailedToCreateDirectory { path, source } =>
+                write!(f, "Failed to create directory '{}': {}", path, source),
         }
     }
 }
@@ -36,16 +48,14 @@ impl std::fmt::Display for BotfileError {
 impl std::error::Error for BotfileError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Io(e) => Some(e),
+            Self::FailedToCreateBotfile { source, .. } => Some(source),
+            Self::FailedToWriteBotfile { source, .. } => Some(source),
+            Self::CouldNotReadBotfile { source, .. } => Some(source),
+            Self::IoError { source, .. } => Some(source),
+            Self::FailedToCreateDirectory { source, .. } => Some(source),
             Self::Path(e) => Some(e),
             _ => None,
         }
-    }
-}
-
-impl From<std::io::Error> for BotfileError {
-    fn from(err: std::io::Error) -> Self {
-        BotfileError::Io(err)
     }
 }
 
@@ -121,7 +131,10 @@ fn ensure_cache_directory() -> Result<(), BotfileError> {
     let cache_path = Path::new(&cache_path_str);
     if !cache_path.exists() {
         println!("Creating cache directory at {}...", cache_path.display());
-        fs::create_dir_all(cache_path)?;
+        fs::create_dir_all(cache_path).map_err(|e| BotfileError::FailedToCreateDirectory {
+            path: cache_path_str.clone(),
+            source: e,
+        })?;
     }
     Ok(())
 }
@@ -131,12 +144,17 @@ fn ensure_addons_directory() -> Result<(), BotfileError> {
     let addons_path = Path::new(&addons_path_str);
 
     if addons_path.exists() && addons_path.is_file() {
-        return Err(BotfileError::AddonsFileExists);
+        return Err(BotfileError::AddonsFileExists {
+            path: addons_path_str.clone()
+        });
     }
 
     if !addons_path.exists() {
         println!("addons dir does not exist. creating...");
-        fs::create_dir(addons_path)?;
+        fs::create_dir(addons_path).map_err(|e| BotfileError::FailedToCreateDirectory {
+            path: addons_path_str.clone(),
+            source: e,
+        })?;
         println!("addons dir created");
     }
     Ok(())
@@ -144,7 +162,10 @@ fn ensure_addons_directory() -> Result<(), BotfileError> {
 
 pub fn init() -> Result<(), BotfileError> {
    let botfile_path = paths::full_botfile_path()?;
-   let exists = fs::exists(&botfile_path)?;
+   let exists = fs::exists(&botfile_path).map_err(|e| BotfileError::IoError {
+       context: format!("Failed to check if Botfile exists at '{}'", botfile_path),
+       source: e,
+   })?;
 
    if exists {
        println!("Botfile detected. Nothing to do.");
@@ -153,34 +174,47 @@ pub fn init() -> Result<(), BotfileError> {
        println!("Creating Botfile");
        let content = "[package]\nname = \"my-project\"\nversion = \"0.1.0\"\n\n[deps]";
        let mut file = fs::File::create("Botfile")
-           .map_err(|_| BotfileError::FailedToCreateBotfile)?;
+           .map_err(|e| BotfileError::FailedToCreateBotfile {
+               path: "Botfile".to_string(),
+               source: e,
+           })?;
 
        file.write_all(content.as_bytes())
-           .map_err(|_| BotfileError::FailedToWriteBotfileContent)?;
+           .map_err(|e| BotfileError::FailedToWriteBotfile {
+               path: "Botfile".to_string(),
+               source: e,
+           })?;
 
        Ok(())
    }
 }
 
 pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
-    if args.len() < 4 {
+    if args.len() < 2 {
         return Err(BotfileError::NoAddArgument);
     }
 
-    let package_spec = &args[2];
-    let version = &args[3];
+    let package_spec = &args[0];
+    let version = &args[1];
 
     if !validate_package_spec(package_spec) {
-        return Err(BotfileError::BadFormat);
+        return Err(BotfileError::BadFormat {
+            package: package_spec.clone()
+        });
     }
 
     let botfile_path = paths::full_botfile_path()?;
     if !Path::new(&botfile_path).exists() {
-        return Err(BotfileError::MissingBotfile);
+        return Err(BotfileError::MissingBotfile {
+            path: botfile_path.clone()
+        });
     }
 
     let content = fs::read_to_string(&botfile_path)
-        .map_err(|_| BotfileError::CouldNotReadBotfile)?;
+        .map_err(|e| BotfileError::CouldNotReadBotfile {
+            path: botfile_path.clone(),
+            source: e,
+        })?;
 
     let new_content = if content.contains(package_spec) {
         eprintln!("⚠ Warning: {} is already in Botfile. Updating version...", package_spec);
@@ -190,7 +224,10 @@ pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
     };
 
     fs::write(&botfile_path, new_content)
-        .map_err(|_| BotfileError::FailedToWriteBotfileContent)?;
+        .map_err(|e| BotfileError::FailedToWriteBotfile {
+            path: botfile_path.clone(),
+            source: e,
+        })?;
 
     if content.contains(package_spec) {
         println!("✓ Updated {} to {}", package_spec, version);
@@ -210,11 +247,16 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
     };
 
     if !Path::new(&botfile_path).exists() {
-        return Err(BotfileError::MissingBotfile);
+        return Err(BotfileError::MissingBotfile {
+            path: botfile_path.clone()
+        });
     }
 
     let content = fs::read_to_string(&botfile_path)
-        .map_err(|_| BotfileError::CouldNotReadBotfile)?;
+        .map_err(|e| BotfileError::CouldNotReadBotfile {
+            path: botfile_path.clone(),
+            source: e,
+        })?;
 
     let packages = parse_dependencies(&content);
     ensure_cache_directory()?;
