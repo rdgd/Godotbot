@@ -170,7 +170,7 @@ pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError>
 
     project.set_value("editor_plugins", "enabled", &enabled_value);
 
-    project.set_value("autoload", "require", "\"*res://addons/require/require.gd\"");
+    // No autoload needed - Require is a static class accessed via class_name
 
     fs::write(project_path, project.to_string()).map_err(|e| GodotProjectError::IoError {
         context: format!("Failed to write project.godot at '{}'", project_path),
