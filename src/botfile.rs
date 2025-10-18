@@ -318,11 +318,30 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
             source: e,
         })?;
 
-    let packages = parse_dependencies(&content);
+    let direct_deps = parse_dependencies(&content);
     ensure_cache_directory()?;
     ensure_addons_directory()?;
 
-    for package in &packages {
+    if direct_deps.is_empty() {
+        println!("No dependencies to install");
+        return Ok(());
+    }
+
+    println!("Resolving dependencies...");
+
+    // Resolve all transitive dependencies
+    let all_deps = resolve_transitive_dependencies(&direct_deps)?;
+
+    let total = all_deps.len();
+    let direct_count = direct_deps.len();
+    let transitive_count = total - direct_count;
+
+    println!("Found {} total dependencies ({} direct, {} transitive)",
+             total, direct_count, transitive_count);
+    println!();
+
+    // Install all dependencies (both direct and transitive)
+    for (name, package) in &all_deps {
         if let Err(e) = package.download() {
             eprintln!("✗ Failed to download {}/{}: {}", package.author, package.name, e);
             eprintln!("  Skipping this package...");
@@ -335,9 +354,78 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
             continue;
         }
 
-        println!("✓ Installed {}/{} {}", package.author, package.name, package.version);
+        let dep_type = if direct_deps.iter().any(|p| &p.name == name) {
+            "direct"
+        } else {
+            "transitive"
+        };
+        println!("✓ Installed {}/{} {} ({})", package.author, package.name, package.version, dep_type);
     }
 
     println!("\n✓ Installation complete!");
     Ok(())
+}
+
+/// Resolve all transitive dependencies from a list of direct dependencies
+fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::collections::HashMap<String, Package>, BotfileError> {
+    use std::collections::{HashMap, HashSet};
+
+    let mut resolved: HashMap<String, Package> = HashMap::new();
+    let mut visited: HashSet<String> = HashSet::new();
+    let mut queue: Vec<Package> = Vec::new();
+
+    // Add direct dependencies with priority
+    for pkg in direct_deps {
+        let key = pkg.name.clone();
+        resolved.insert(key.clone(), pkg.clone());
+        queue.push(pkg.clone());
+    }
+
+    // Process dependencies breadth-first
+    while let Some(pkg) = queue.pop() {
+        let key = format!("{}/{}", pkg.author, pkg.name);
+
+        if visited.contains(&key) {
+            continue;
+        }
+        visited.insert(key.clone());
+
+        // Download and extract if needed (for reading Botfile)
+        if let Err(e) = pkg.download() {
+            eprintln!("✗ Warning: Failed to download {}/{}: {}", pkg.author, pkg.name, e);
+            continue;
+        }
+        if let Err(e) = pkg.extract() {
+            eprintln!("✗ Warning: Failed to extract {}/{}: {}", pkg.author, pkg.name, e);
+            continue;
+        }
+
+        // Read its dependencies
+        match pkg.read_dependencies() {
+            Ok(transitive_deps) => {
+                for dep in transitive_deps {
+                    let dep_key = dep.name.clone();
+
+                    // Check for conflicts
+                    if let Some(existing) = resolved.get(&dep_key) {
+                        if existing.version != dep.version {
+                            eprintln!("⚠ Warning: Version conflict for '{}': {} vs {} (from {})",
+                                dep_key, existing.version, dep.version, pkg.name);
+                            eprintln!("  Using version {} (prioritizing earlier resolution)", existing.version);
+                            continue;
+                        }
+                    } else {
+                        // Add new transitive dependency
+                        resolved.insert(dep_key.clone(), dep.clone());
+                        queue.push(dep);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("✗ Warning: Failed to read Botfile for {}/{}: {}", pkg.author, pkg.name, e);
+            }
+        }
+    }
+
+    Ok(resolved)
 }
