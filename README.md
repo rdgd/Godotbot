@@ -118,7 +118,7 @@ bot install
 5. Generate and copy the token
 6. Configure bot: `bot config set github-token ghp_YOUR_TOKEN`
 
-The token is stored securely in `~/.bot/config`. Environment variables take precedence over config file.
+The token is stored securely in `~/.bot/config` (Unix/macOS) or `%USERPROFILE%\.bot\config` (Windows). Environment variables take precedence over config file.
 
 ## Man Page
 
@@ -181,7 +181,7 @@ GITHUB_TOKEN=ghp_xxx bot install
 - Reads dependencies from `[deps]` section in Botfile
 - Creates `addons/` directory in project root
 - Downloads packages from GitHub releases (as tar.gz)
-- Uses cache (`~/.bot/cache`) for faster re-installs
+- Uses cache (`~/.bot/cache` on Unix/macOS, `%USERPROFILE%\.bot\cache` on Windows) for faster re-installs
 - Shows download progress with ETA
 
 ## Configuration Commands
@@ -197,7 +197,9 @@ Set configuration values.
 bot config set github-token ghp_xxxxxxxxxxxx
 ```
 
-**Config Location:** `~/.bot/config`
+**Config Location:**
+- Unix/macOS: `~/.bot/config`
+- Windows: `%USERPROFILE%\.bot\config`
 
 ### `bot config get <key>`
 Retrieve configuration values.
@@ -219,7 +221,9 @@ Clear the global package cache.
 bot clean
 ```
 
-**Cache Location:** `$HOME/.bot/cache`
+**Cache Location:**
+- Unix/macOS: `$HOME/.bot/cache`
+- Windows: `%USERPROFILE%\.bot\cache`
 
 Removes the entire cache directory to free disk space. The cache stores packages as `{author}-{project}-{version}.tar.gz`.
 
