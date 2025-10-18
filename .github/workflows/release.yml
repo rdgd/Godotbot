@@ -47,21 +47,12 @@ jobs:
         if: matrix.os != 'windows-latest'
         run: strip target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
 
-      - name: Rename Windows binary
-        if: matrix.os == 'windows-latest'
+      - name: Rename binary
         run: |
           mv target/${{ matrix.target }}/release/${{ matrix.artifact_name }} ${{ matrix.asset_name }}
         shell: bash
 
-      - name: Upload binary (Unix)
-        if: matrix.os != 'windows-latest'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.asset_name }}
-          path: target/${{ matrix.target }}/release/${{ matrix.artifact_name }}
-
-      - name: Upload binary (Windows)
-        if: matrix.os == 'windows-latest'
+      - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset_name }}
@@ -86,7 +77,7 @@ jobs:
             artifacts/bot-linux-amd64/*
             artifacts/bot-macos-amd64/*
             artifacts/bot-macos-arm64/*
-            artifacts/bot-windows-amd64.exe
+            artifacts/bot-windows-amd64.exe/*
           body: |
             ## Installation
 
