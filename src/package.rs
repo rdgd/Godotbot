@@ -148,6 +148,16 @@ impl Package {
 
             // Strip the first component (the root directory from GitHub's archive)
             let stripped_path = entry_path.components().skip(1).collect::<PathBuf>();
+
+            // Skip nested addons/ and .godot/ directories to avoid conflicts
+            // This flattens dependencies - nested deps will be installed separately at the top level
+            if let Some(first_component) = stripped_path.components().next() {
+                let first_str = first_component.as_os_str().to_string_lossy();
+                if first_str == "addons" || first_str == ".godot" {
+                    continue; // Skip this entry
+                }
+            }
+
             let full_path = dest.join(stripped_path);
             entry.unpack(&full_path)?;
         }
@@ -155,6 +165,51 @@ impl Package {
         // Keep the tar.gz in cache for future use
         Ok(())
     }
+
+    /// Get the path to the Botfile in the extracted package
+    fn botfile_path(&self) -> Result<PathBuf, io::Error> {
+        let dirname = self.mk_dirname()
+            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        Ok(PathBuf::from(dirname).join("Botfile"))
+    }
+
+    /// Read and parse dependencies from this package's Botfile (if it exists)
+    pub fn read_dependencies(&self) -> io::Result<Vec<Package>> {
+        let botfile_path = self.botfile_path()?;
+
+        if !botfile_path.exists() {
+            // No Botfile means no dependencies
+            return Ok(vec![]);
+        }
+
+        let content = fs::read_to_string(&botfile_path)?;
+        Ok(Self::parse_dependencies_from_content(&content))
+    }
+
+    /// Parse dependencies from Botfile content
+    fn parse_dependencies_from_content(content: &str) -> Vec<Package> {
+        let mut packages = vec![];
+        let mut in_section = false;
+
+        for line in content.lines() {
+            let l = line.trim();
+            if l == "[deps]" {
+                in_section = true;
+            } else if !in_section {
+                continue;
+            } else if l.starts_with("[") {
+                break;
+            } else if !l.is_empty() {
+                match Package::from_str(l) {
+                    Ok(pkg) => packages.push(pkg),
+                    Err(e) => eprintln!("✗ Warning: Skipping invalid dependency: {}", e),
+                }
+            }
+        }
+
+        packages
+    }
+
 }
 
 

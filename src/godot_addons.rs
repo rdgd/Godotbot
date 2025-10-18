@@ -74,7 +74,7 @@ pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
     Ok(())
 }
 
-/// Helper function to extract directory contents recursively, excluding git files
+/// Helper function to extract directory contents recursively, excluding git files and nested addons
 fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsError> {
     for file in dir.files() {
         let file_path = file.path();
@@ -96,9 +96,10 @@ fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsEr
 
     for subdir in dir.dirs() {
         let dir_name = subdir.path().file_name().unwrap();
+        let dir_name_str = dir_name.to_string_lossy();
 
-        // Skip .git directories
-        if dir_name.to_string_lossy().starts_with(".git") {
+        // Skip .git and addons directories (flatten dependencies)
+        if dir_name_str.starts_with(".git") || dir_name_str == "addons" {
             continue;
         }
 
