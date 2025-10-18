@@ -53,6 +53,15 @@ pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
         })?;
     }
 
+    // Extract require_registry.gd to addons/require/
+    if let Some(registry_file) = REQUIRE_DIR.get_file("require_registry.gd") {
+        let dest = require_addon_path.join("require_registry.gd");
+        fs::write(&dest, registry_file.contents()).map_err(|e| GodotAddonsError::IoError {
+            context: format!("Failed to write file '{}'", dest.display()),
+            source: e,
+        })?;
+    }
+
     // Extract godotbot addon
     let godotbot_addon_path = addons.join("godotbot");
     fs::create_dir_all(&godotbot_addon_path).map_err(|e| GodotAddonsError::IoError {
