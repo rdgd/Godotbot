@@ -64,64 +64,77 @@ pub fn help() {
 }
 
 pub fn install_completions() -> Result<(), ManualError> {
-    // Embedded man page content
-    const MAN_PAGE: &str = include_str!("../docs/bot.1");
+    #[cfg(target_os = "windows")]
+    {
+        println!();
+        crate::logger::info("Man pages are not supported on Windows.");
+        crate::logger::info("For help, use: bot help");
+        crate::logger::info("Full documentation: https://github.com/rdgd/bot");
+        println!();
+        return Ok(());
+    }
 
-    let man_dir = "/usr/local/share/man/man1";
-    let man_path = format!("{}/bot.1", man_dir);
+    #[cfg(not(target_os = "windows"))]
+    {
+        // Embedded man page content
+        const MAN_PAGE: &str = include_str!("../docs/bot.1");
 
-    crate::logger::info("Installing man page...");
+        let man_dir = "/usr/local/share/man/man1";
+        let man_path = format!("{}/bot.1", man_dir);
 
-    // Check if we have write permissions
-    if !Path::new(man_dir).exists() {
-        fs::create_dir_all(man_dir).map_err(|e| {
+        crate::logger::info("Installing man page...");
+
+        // Check if we have write permissions
+        if !Path::new(man_dir).exists() {
+            fs::create_dir_all(man_dir).map_err(|e| {
+                if e.kind() == io::ErrorKind::PermissionDenied {
+                    ManualError::PermissionDenied {
+                        path: man_dir.to_string()
+                    }
+                } else {
+                    ManualError::CouldNotCreateDirectory {
+                        path: man_dir.to_string(),
+                        source: e,
+                    }
+                }
+            })?;
+        }
+
+        // Write man page
+        fs::write(&man_path, MAN_PAGE).map_err(|e| {
             if e.kind() == io::ErrorKind::PermissionDenied {
                 ManualError::PermissionDenied {
-                    path: man_dir.to_string()
+                    path: man_path.clone()
                 }
             } else {
-                ManualError::CouldNotCreateDirectory {
-                    path: man_dir.to_string(),
+                ManualError::CouldNotWriteManPage {
+                    path: man_path.clone(),
                     source: e,
                 }
             }
         })?;
+        crate::logger::success(&format!("Man page installed to {}", man_path));
+
+        // Update man database
+        crate::logger::info("Updating man database...");
+        let output = std::process::Command::new("mandb").output();
+
+        match output {
+            Ok(result) => {
+                if result.status.success() {
+                    crate::logger::success("Man database updated");
+                } else {
+                    crate::logger::warning("mandb command failed (this is usually okay)");
+                }
+            }
+            Err(_) => {
+                crate::logger::warning("Could not run mandb (this is usually okay)");
+            }
+        }
+
+        println!();
+        crate::logger::success("Installation complete!");
+        crate::logger::info("Try: man bot");
+        Ok(())
     }
-
-    // Write man page
-    fs::write(&man_path, MAN_PAGE).map_err(|e| {
-        if e.kind() == io::ErrorKind::PermissionDenied {
-            ManualError::PermissionDenied {
-                path: man_path.clone()
-            }
-        } else {
-            ManualError::CouldNotWriteManPage {
-                path: man_path.clone(),
-                source: e,
-            }
-        }
-    })?;
-    crate::logger::success(&format!("Man page installed to {}", man_path));
-
-    // Update man database
-    crate::logger::info("Updating man database...");
-    let output = std::process::Command::new("mandb").output();
-
-    match output {
-        Ok(result) => {
-            if result.status.success() {
-                crate::logger::success("Man database updated");
-            } else {
-                crate::logger::warning("mandb command failed (this is usually okay)");
-            }
-        }
-        Err(_) => {
-            crate::logger::warning("Could not run mandb (this is usually okay)");
-        }
-    }
-
-    println!();
-    crate::logger::success("Installation complete!");
-    crate::logger::info("Try: man bot");
-    Ok(())
 }
