@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::io::{Write, self, Read};
 use indicatif::{ProgressBar, ProgressStyle};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PackageSource {
     GitHub,
     Local {
@@ -15,7 +15,7 @@ pub enum PackageSource {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Package {
     pub author: String,
     pub name: String,
@@ -68,7 +68,7 @@ impl Package {
         }
     }
 
-    fn mk_url (&self) -> String {
+    pub fn mk_url (&self) -> String {
         format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version)
     }
 
@@ -278,7 +278,7 @@ impl Package {
         Ok(Self::parse_dependencies_from_content(&fs::read_to_string(&path)?))
     }
 
-    fn parse_dependencies_from_content(content: &str) -> Vec<Package> {
+    pub fn parse_dependencies_from_content(content: &str) -> Vec<Package> {
         let mut packages = vec![];
         let mut in_section = false;
 
@@ -303,4 +303,307 @@ impl Package {
 
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
 
+    // ===== Package::from_str() - GitHub format =====
+
+    #[test]
+    fn test_from_str_github_basic() {
+        let pkg = Package::from_str("godotengine/godot = \"v4.0\"").unwrap();
+        assert_eq!(pkg.author, "godotengine");
+        assert_eq!(pkg.name, "godot");
+        assert_eq!(pkg.version, "v4.0");
+        assert_eq!(pkg.source, PackageSource::GitHub);
+    }
+
+    #[test]
+    fn test_from_str_github_with_whitespace() {
+        let pkg = Package::from_str("  author/repo  =  \"v1.2.3\"  ").unwrap();
+        assert_eq!(pkg.author, "author");
+        assert_eq!(pkg.name, "repo");
+        assert_eq!(pkg.version, "v1.2.3");
+    }
+
+    #[test]
+    fn test_from_str_github_complex_version() {
+        let pkg = Package::from_str("user/project = \"v1.2.3-beta.4+build.5\"").unwrap();
+        assert_eq!(pkg.version, "v1.2.3-beta.4+build.5");
+    }
+
+    #[test]
+    fn test_from_str_github_hyphen_in_name() {
+        let pkg = Package::from_str("cool-dev/awesome-plugin = \"v2.0.0\"").unwrap();
+        assert_eq!(pkg.author, "cool-dev");
+        assert_eq!(pkg.name, "awesome-plugin");
+    }
+
+    #[test]
+    fn test_from_str_github_underscore_in_name() {
+        let pkg = Package::from_str("my_org/my_package = \"v1.0.0\"").unwrap();
+        assert_eq!(pkg.author, "my_org");
+        assert_eq!(pkg.name, "my_package");
+    }
+
+    // ===== Package::from_str() - Local format =====
+
+    #[test]
+    fn test_from_str_local_relative_path() {
+        let pkg = Package::from_str("path:../my-addon = \"local\"").unwrap();
+        assert_eq!(pkg.author, "local");
+        assert_eq!(pkg.name, "my-addon");
+        assert_eq!(pkg.version, "local");
+        match pkg.source {
+            PackageSource::Local { path } => assert_eq!(path, "../my-addon"),
+            _ => panic!("Expected Local source"),
+        }
+    }
+
+    #[test]
+    fn test_from_str_local_absolute_path() {
+        let pkg = Package::from_str("path:/home/user/addons/test = \"local\"").unwrap();
+        assert_eq!(pkg.name, "test");
+        match pkg.source {
+            PackageSource::Local { path } => assert_eq!(path, "/home/user/addons/test"),
+            _ => panic!("Expected Local source"),
+        }
+    }
+
+    #[test]
+    fn test_from_str_local_with_whitespace() {
+        let pkg = Package::from_str("  path:../addon  =  \"local\"  ").unwrap();
+        assert_eq!(pkg.name, "addon");
+    }
+
+    #[test]
+    fn test_from_str_local_extracts_name_from_path() {
+        let pkg = Package::from_str("path:../../somewhere/deep/my-plugin = \"local\"").unwrap();
+        assert_eq!(pkg.name, "my-plugin");
+    }
+
+    // ===== Package::from_str() - Error cases =====
+
+    #[test]
+    fn test_from_str_missing_equals() {
+        let result = Package::from_str("author/repo v1.0.0");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("missing '='"));
+    }
+
+    #[test]
+    fn test_from_str_missing_slash() {
+        let result = Package::from_str("invalidpackage = \"v1.0.0\"");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("missing '/'"));
+    }
+
+    #[test]
+    fn test_from_str_missing_quotes() {
+        let result = Package::from_str("author/repo = v1.0.0");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be quoted"));
+    }
+
+    #[test]
+    fn test_from_str_only_opening_quote() {
+        let result = Package::from_str("author/repo = \"v1.0.0");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be quoted"));
+    }
+
+    #[test]
+    fn test_from_str_only_closing_quote() {
+        let result = Package::from_str("author/repo = v1.0.0\"");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be quoted"));
+    }
+
+    #[test]
+    fn test_from_str_empty_string() {
+        let result = Package::from_str("");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_from_str_just_equals() {
+        let result = Package::from_str("=");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_from_str_local_empty_path() {
+        let result = Package::from_str("path: = \"local\"");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("cannot determine name"));
+    }
+
+    // ===== mk_url() =====
+
+    #[test]
+    fn test_mk_url_basic() {
+        let pkg = Package {
+            author: "godotengine".to_string(),
+            name: "godot".to_string(),
+            version: "v4.0".to_string(),
+            source: PackageSource::GitHub,
+        };
+        assert_eq!(
+            pkg.mk_url(),
+            "https://github.com/godotengine/godot/archive/refs/tags/v4.0.tar.gz"
+        );
+    }
+
+    #[test]
+    fn test_mk_url_with_special_chars() {
+        let pkg = Package {
+            author: "cool-dev".to_string(),
+            name: "awesome_plugin".to_string(),
+            version: "v1.2.3-beta".to_string(),
+            source: PackageSource::GitHub,
+        };
+        assert_eq!(
+            pkg.mk_url(),
+            "https://github.com/cool-dev/awesome_plugin/archive/refs/tags/v1.2.3-beta.tar.gz"
+        );
+    }
+
+    // ===== parse_dependencies_from_content() =====
+
+    #[test]
+    fn test_parse_dependencies_empty() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\n";
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 0);
+    }
+
+    #[test]
+    fn test_parse_dependencies_single() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+author/repo = "v1.0.0"
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].author, "author");
+        assert_eq!(packages[0].name, "repo");
+        assert_eq!(packages[0].version, "v1.0.0");
+    }
+
+    #[test]
+    fn test_parse_dependencies_multiple() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+author1/repo1 = "v1.0.0"
+author2/repo2 = "v2.0.0"
+author3/repo3 = "v3.0.0"
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 3);
+        assert_eq!(packages[0].name, "repo1");
+        assert_eq!(packages[1].name, "repo2");
+        assert_eq!(packages[2].name, "repo3");
+    }
+
+    #[test]
+    fn test_parse_dependencies_with_local() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+author/repo = "v1.0.0"
+path:../local-addon = "local"
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 2);
+        assert_eq!(packages[0].source, PackageSource::GitHub);
+        assert!(matches!(packages[1].source, PackageSource::Local { .. }));
+    }
+
+    #[test]
+    fn test_parse_dependencies_stops_at_next_section() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+author/repo = "v1.0.0"
+
+[other-section]
+should-not-be-parsed = "value"
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 1);
+    }
+
+    #[test]
+    fn test_parse_dependencies_no_deps_section() {
+        let content = r#"[package]
+name = "test"
+version = "1.0.0"
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 0);
+    }
+
+    #[test]
+    fn test_parse_dependencies_with_empty_lines() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+
+author1/repo1 = "v1.0.0"
+
+author2/repo2 = "v2.0.0"
+
+"#;
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 2);
+    }
+
+    #[test]
+    fn test_parse_dependencies_skips_invalid() {
+        let content = r#"[package]
+name = "test"
+
+[deps]
+author/repo = "v1.0.0"
+invalid-line-without-slash = "v1.0.0"
+another/valid = "v2.0.0"
+"#;
+        // Should skip the invalid line and continue
+        let packages = Package::parse_dependencies_from_content(content);
+        assert_eq!(packages.len(), 2);
+        assert_eq!(packages[0].name, "repo");
+        assert_eq!(packages[1].name, "valid");
+    }
+
+    // ===== PartialEq tests =====
+
+    #[test]
+    fn test_package_equality() {
+        let pkg1 = Package::from_str("author/repo = \"v1.0.0\"").unwrap();
+        let pkg2 = Package::from_str("author/repo = \"v1.0.0\"").unwrap();
+        assert_eq!(pkg1, pkg2);
+    }
+
+    #[test]
+    fn test_package_inequality_version() {
+        let pkg1 = Package::from_str("author/repo = \"v1.0.0\"").unwrap();
+        let pkg2 = Package::from_str("author/repo = \"v2.0.0\"").unwrap();
+        assert_ne!(pkg1, pkg2);
+    }
+
+    #[test]
+    fn test_package_source_equality() {
+        let local1 = PackageSource::Local { path: "../addon".to_string() };
+        let local2 = PackageSource::Local { path: "../addon".to_string() };
+        assert_eq!(local1, local2);
+
+        assert_eq!(PackageSource::GitHub, PackageSource::GitHub);
+    }
+}

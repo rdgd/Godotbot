@@ -50,3 +50,59 @@ pub fn fetch_latest_release(author: &str, name: &str) -> io::Result<Release> {
 pub fn compare_versions(current: &str, latest: &str) -> bool {
     current != latest
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ===== compare_versions() =====
+
+    #[test]
+    fn test_compare_versions_identical() {
+        assert!(!compare_versions("v1.0.0", "v1.0.0"));
+        assert!(!compare_versions("v2.5.3", "v2.5.3"));
+        assert!(!compare_versions("1.0", "1.0"));
+    }
+
+    #[test]
+    fn test_compare_versions_different() {
+        assert!(compare_versions("v1.0.0", "v2.0.0"));
+        assert!(compare_versions("v2.0.0", "v1.0.0"));
+        assert!(compare_versions("v1.0.0", "v1.0.1"));
+    }
+
+    #[test]
+    fn test_compare_versions_with_prerelease() {
+        assert!(compare_versions("v1.0.0", "v1.0.0-beta"));
+        assert!(compare_versions("v1.0.0-alpha", "v1.0.0-beta"));
+    }
+
+    #[test]
+    fn test_compare_versions_without_v_prefix() {
+        assert!(!compare_versions("1.0.0", "1.0.0"));
+        assert!(compare_versions("1.0.0", "2.0.0"));
+    }
+
+    #[test]
+    fn test_compare_versions_mixed_formats() {
+        // Current limitation: different formats are considered different
+        assert!(compare_versions("v1.0", "v1.0.0"));
+        assert!(compare_versions("1.0.0", "v1.0.0"));
+    }
+
+    #[test]
+    fn test_compare_versions_empty() {
+        assert!(!compare_versions("", ""));
+        assert!(compare_versions("v1.0.0", ""));
+        assert!(compare_versions("", "v1.0.0"));
+    }
+
+    #[test]
+    fn test_compare_versions_special_chars() {
+        assert!(!compare_versions("v1.0.0+build123", "v1.0.0+build123"));
+        assert!(compare_versions("v1.0.0+build123", "v1.0.0+build456"));
+    }
+
+    // Note: We don't test fetch_latest_release() as it requires network access
+    // That's better suited for integration tests
+}
