@@ -3,7 +3,6 @@ use std::env;
 use crate::paths;
 use std::path::Path;
 use std::io;
-use crate::cli;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -54,11 +53,11 @@ enum ConfigSubcommand {
 }
 
 impl ConfigSubcommand {
-    fn from_str(s: &str) -> Result<Self, cli::CLIParseError> {
+    fn from_str(s: &str) -> Result<Self, ()> {
         match s {
             "set" => Ok(ConfigSubcommand::Set),
             "get" => Ok(ConfigSubcommand::Get),
-            _ => Err(cli::CLIParseError::CommandNotFound) 
+            _ => Err(())
         }
     }
 }

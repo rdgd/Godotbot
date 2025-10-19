@@ -5,18 +5,12 @@ use crate::upgrade;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
-pub enum CLIParseError {
+pub enum CLIError {
     #[error("Unknown command")]
     CommandNotFound,
 
     #[error("No command provided")]
     NoArgument,
-}
-
-#[derive(Debug, Error)]
-pub enum CLIError {
-    #[error(transparent)]
-    Parse(#[from] CLIParseError),
 
     #[error(transparent)]
     Botfile(#[from] botfile::BotfileError),
@@ -52,7 +46,7 @@ pub enum Commands {
 }
 
 impl Commands {
-    fn from_str(st: &str) -> Result<Self, CLIParseError> {
+    fn from_str(st: &str) -> Result<Self, CLIError> {
         match st {
             "init" => Ok(Commands::Init),
             "install" => Ok(Commands::Install),
@@ -67,7 +61,7 @@ impl Commands {
             "outdated" => Ok(Commands::Outdated),
             "update" => Ok(Commands::Update),
             "upgrade" => Ok(Commands::Upgrade),
-            _ => Err(CLIParseError::CommandNotFound)
+            _ => Err(CLIError::CommandNotFound)
         }
     }
 
@@ -103,8 +97,8 @@ pub fn print_banner() {
                                                                                                                      "#);
 }
 
-pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<String>), CLIParseError> {
-    if args.len() == 1 { return Err(CLIParseError::NoArgument); }
+pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<String>), CLIError> {
+    if args.len() == 1 { return Err(CLIError::NoArgument); }
 
     let mut log_level = crate::logger::LogLevel::Normal;
     let mut idx = 1;
@@ -126,7 +120,7 @@ pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<Strin
     crate::logger::init(log_level);
 
     if idx >= args.len() {
-        return Err(CLIParseError::NoArgument);
+        return Err(CLIError::NoArgument);
     }
 
     match Commands::from_str(&args[idx]) {
