@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
-use std::collections::HashMap;
 use thiserror::Error;
+use crate::ini_parser::IniFile;
 
 #[derive(Debug, Error)]
 pub enum GodotProjectError {
@@ -11,94 +11,6 @@ pub enum GodotProjectError {
         #[source]
         source: std::io::Error,
     },
-}
-
-#[derive(Debug)]
-struct GodotProject {
-    sections: HashMap<String, HashMap<String, String>>,
-    section_order: Vec<String>,
-}
-
-impl GodotProject {
-    fn new() -> Self {
-        GodotProject {
-            sections: HashMap::new(),
-            section_order: Vec::new(),
-        }
-    }
-
-    fn from_file(path: &str) -> Result<Self, GodotProjectError> {
-        let content = fs::read_to_string(path).map_err(|e| GodotProjectError::IoError {
-            context: format!("Failed to read project.godot at '{}'", path),
-            source: e,
-        })?;
-
-        let mut project = GodotProject::new();
-        let mut current_section = String::new();
-
-        for line in content.lines() {
-            let trimmed = line.trim();
-
-            if trimmed.is_empty() {
-                continue;
-            }
-
-            if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                current_section = trimmed[1..trimmed.len()-1].to_string();
-                if !project.sections.contains_key(&current_section) {
-                    project.sections.insert(current_section.clone(), HashMap::new());
-                    project.section_order.push(current_section.clone());
-                }
-            } else if !current_section.is_empty() && trimmed.contains('=') {
-                if let Some(equals_pos) = trimmed.find('=') {
-                    let key = trimmed[..equals_pos].trim().to_string();
-                    let value = trimmed[equals_pos+1..].trim().to_string();
-
-                    if let Some(section) = project.sections.get_mut(&current_section) {
-                        section.insert(key, value);
-                    }
-                }
-            }
-        }
-
-        Ok(project)
-    }
-
-    fn ensure_section(&mut self, section: &str) {
-        if !self.sections.contains_key(section) {
-            self.sections.insert(section.to_string(), HashMap::new());
-            self.section_order.push(section.to_string());
-        }
-    }
-
-    fn set_value(&mut self, section: &str, key: &str, value: &str) {
-        self.ensure_section(section);
-        if let Some(sec) = self.sections.get_mut(section) {
-            sec.insert(key.to_string(), value.to_string());
-        }
-    }
-
-    fn get_value(&self, section: &str, key: &str) -> Option<&String> {
-        self.sections.get(section).and_then(|s| s.get(key))
-    }
-
-    fn to_string(&self) -> String {
-        let mut result = String::new();
-
-        for section_name in &self.section_order {
-            result.push_str(&format!("[{}]\n\n", section_name));
-
-            if let Some(section) = self.sections.get(section_name) {
-                for (key, value) in section {
-                    result.push_str(&format!("{}={}\n", key, value));
-                }
-            }
-
-            result.push('\n');
-        }
-
-        result
-    }
 }
 
 fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
@@ -135,9 +47,13 @@ pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError>
     let exists = Path::new(project_path).exists();
 
     let mut project = if exists {
-        GodotProject::from_file(project_path)?
+        let content = fs::read_to_string(project_path).map_err(|e| GodotProjectError::IoError {
+            context: format!("Failed to read project.godot at '{}'", project_path),
+            source: e,
+        })?;
+        IniFile::parse(&content)
     } else {
-        let mut p = GodotProject::new();
+        let mut p = IniFile::new();
         p.set_value("application", "config/name", &format!("\"{}\"", project_name));
         p
     };
@@ -158,8 +74,6 @@ pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError>
     };
 
     project.set_value("editor_plugins", "enabled", &enabled_value);
-
-    // No autoload needed - Require is a static class accessed via class_name
 
     fs::write(project_path, project.to_string()).map_err(|e| GodotProjectError::IoError {
         context: format!("Failed to write project.godot at '{}'", project_path),

@@ -10,6 +10,7 @@ mod godot_project;
 mod logger;
 mod github;
 mod upgrade;
+mod ini_parser;
 
 fn main() {
     cli::print_banner();

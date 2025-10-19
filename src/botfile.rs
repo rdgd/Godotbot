@@ -3,6 +3,7 @@ use std::io::Write;
 use std::path::Path;
 use crate::paths;
 use crate::package::Package;
+use crate::ini_parser::{IniFile, strip_quotes};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -75,53 +76,26 @@ fn validate_package_spec(package_spec: &str) -> bool {
 }
 
 fn update_dependency(content: &str, package_spec: &str, version: &str) -> String {
-    let dep_line = format!("{} = \"{}\"", package_spec, version);
-    let lines: Vec<&str> = content.lines().collect();
-    let mut new_content = String::new();
-    let mut in_deps = false;
-
-    for line in lines {
-        let trimmed = line.trim();
-        if trimmed == "[deps]" {
-            in_deps = true;
-            new_content.push_str(line);
-            new_content.push('\n');
-        } else if in_deps && trimmed.starts_with(package_spec) {
-            new_content.push_str(&dep_line);
-            new_content.push('\n');
-        } else {
-            new_content.push_str(line);
-            new_content.push('\n');
-        }
-    }
-
-    new_content
+    let mut ini = IniFile::parse(content);
+    ini.set_value("deps", package_spec, &format!("\"{}\"", version));
+    ini.to_string()
 }
 
 fn add_dependency(content: &str, package_spec: &str, version: &str) -> String {
-    let mut new_content = content.to_string();
-    if !new_content.ends_with('\n') {
-        new_content.push('\n');
-    }
-    new_content.push_str(&format!("{} = \"{}\"", package_spec, version));
-    new_content.push('\n');
-    new_content
+    let mut ini = IniFile::parse(content);
+    ini.set_value("deps", package_spec, &format!("\"{}\"", version));
+    ini.to_string()
 }
 
 fn parse_dependencies(content: &str) -> Vec<Package> {
+    let ini = IniFile::parse(content);
     let mut packages = vec![];
-    let mut in_section = false;
 
-    for line in content.lines() {
-        let l = line.trim();
-        if l == "[deps]" {
-            in_section = true;
-        } else if !in_section {
-            continue;
-        } else if l.starts_with("[") {
-            break;
-        } else if !l.is_empty() {
-            match Package::from_str(l) {
+    if let Some(deps_section) = ini.get_section("deps") {
+        for (key, value) in deps_section.iter_ordered() {
+            let version = strip_quotes(value);
+            let line = format!("{} = \"{}\"", key, version);
+            match Package::from_str(&line) {
                 Ok(pkg) => packages.push(pkg),
                 Err(e) => eprintln!("✗ Warning: Skipping invalid dependency: {}", e),
             }
@@ -172,15 +146,10 @@ fn get_project_name(botfile_path: &str) -> Result<String, BotfileError> {
             source: e,
         })?;
 
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("name") && trimmed.contains('=') {
-            if let Some(eq_pos) = trimmed.find('=') {
-                let val = trimmed[eq_pos + 1..].trim();
-                let name = val.trim_matches('"').trim_matches('\'');
-                return Ok(name.to_string());
-            }
-        }
+    let ini = IniFile::parse(&content);
+
+    if let Some(name) = ini.get_value("package", "name") {
+        return Ok(strip_quotes(name).to_string());
     }
 
     paths::get_current_dir_name().map_err(|e| e.into())
@@ -507,19 +476,11 @@ pub fn remove(args: Vec<String>) -> Result<(), BotfileError> {
         });
     }
 
-    // Remove the dependency line from the content
-    let lines: Vec<&str> = content.lines().collect();
-    let mut new_content = String::new();
+    // Remove the dependency from the Botfile
+    let mut ini = IniFile::parse(&content);
+    ini.remove_key("deps", package_spec);
 
-    for line in lines {
-        let trimmed = line.trim();
-        if !trimmed.starts_with(package_spec) {
-            new_content.push_str(line);
-            new_content.push('\n');
-        }
-    }
-
-    fs::write(&botfile_path, new_content)
+    fs::write(&botfile_path, ini.to_string())
         .map_err(|e| BotfileError::FailedToWriteBotfile {
             path: botfile_path.clone(),
             source: e,
