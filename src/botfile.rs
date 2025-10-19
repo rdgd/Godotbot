@@ -155,7 +155,33 @@ fn get_project_name(botfile_path: &str) -> Result<String, BotfileError> {
     paths::get_current_dir_name().map_err(|e| e.into())
 }
 
-pub fn init() -> Result<(), BotfileError> {
+pub fn init(args: Vec<String>) -> Result<(), BotfileError> {
+   if !args.is_empty() {
+       let target_path = Path::new(&args[0]);
+
+       if !target_path.exists() {
+           crate::logger::info(&format!("Creating directory '{}'...", target_path.display()));
+           fs::create_dir_all(target_path).map_err(|e| BotfileError::FailedToCreateDirectory {
+               path: args[0].clone(),
+               source: e,
+           })?;
+           crate::logger::success(&format!("Created directory '{}'", target_path.display()));
+       }
+
+       if !target_path.is_dir() {
+           return Err(BotfileError::IoError {
+               context: format!("Path '{}' exists but is not a directory", target_path.display()),
+               source: std::io::Error::new(std::io::ErrorKind::NotADirectory, "not a directory"),
+           });
+       }
+
+       std::env::set_current_dir(target_path).map_err(|e| BotfileError::IoError {
+           context: format!("Failed to change to directory '{}'", target_path.display()),
+           source: e,
+       })?;
+       crate::logger::info(&format!("Initializing project in '{}'", target_path.display()));
+   }
+
    let botfile_path = paths::full_botfile_path()?;
    let exists = fs::exists(&botfile_path).map_err(|e| BotfileError::IoError {
        context: format!("Failed to check if Botfile exists at '{}'", botfile_path),

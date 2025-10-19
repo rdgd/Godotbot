@@ -67,7 +67,7 @@ impl Commands {
 
     pub fn call(&self, args: Vec<String>) -> Result<(), CLIError> {
         match self {
-            Commands::Init => botfile::init()?,
+            Commands::Init => botfile::init(args)?,
             Commands::Config => user::configure(args)?,
             Commands::Add => botfile::add(args)?,
             Commands::Install => botfile::install(args)?,
