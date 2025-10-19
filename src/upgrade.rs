@@ -17,9 +17,6 @@ pub enum UpdateError {
     #[error("Already running the latest version")]
     AlreadyUpToDate,
 
-    #[error("No releases found for {}/{}", REPO_AUTHOR, REPO_NAME)]
-    NoReleasesFound,
-
     #[error("No binary available for your platform")]
     NoBinaryForPlatform,
 

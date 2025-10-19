@@ -9,14 +9,9 @@ use indicatif::{ProgressBar, ProgressStyle};
 
 #[derive(Debug, Clone)]
 pub enum PackageSource {
-    GitHub {
-        author: String,
-        name: String,
-        version: String
-    },
+    GitHub,
     Local {
         path: String,
-        name: String
     },
 }
 
@@ -54,7 +49,6 @@ impl Package {
                 version: "local".to_string(),
                 source: PackageSource::Local {
                     path: path.to_string(),
-                    name,
                 },
             })
         } else {
@@ -69,11 +63,7 @@ impl Package {
                 author: author.clone(),
                 name: name.clone(),
                 version: version.to_string(),
-                source: PackageSource::GitHub {
-                    author,
-                    name,
-                    version: version.to_string(),
-                },
+                source: PackageSource::GitHub,
             })
         }
     }
