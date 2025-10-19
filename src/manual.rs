@@ -74,7 +74,7 @@ pub fn help() {
 
 pub fn install_completions() -> Result<(), ManualError> {
     // Embedded man page content
-    const MAN_PAGE: &str = include_str!("../bot.1");
+    const MAN_PAGE: &str = include_str!("../docs/bot.1");
 
     let man_dir = "/usr/local/share/man/man1";
     let man_path = format!("{}/bot.1", man_dir);
