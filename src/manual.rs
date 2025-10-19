@@ -70,7 +70,7 @@ pub fn install_completions() -> Result<(), ManualError> {
     let man_dir = "/usr/local/share/man/man1";
     let man_path = format!("{}/bot.1", man_dir);
 
-    println!("Installing man page...");
+    crate::logger::info("Installing man page...");
 
     // Check if we have write permissions
     if !Path::new(man_dir).exists() {
@@ -101,26 +101,27 @@ pub fn install_completions() -> Result<(), ManualError> {
             }
         }
     })?;
-    println!("✓ Man page installed to {}", man_path);
+    crate::logger::success(&format!("Man page installed to {}", man_path));
 
     // Update man database
-    println!("Updating man database...");
+    crate::logger::info("Updating man database...");
     let output = std::process::Command::new("mandb").output();
 
     match output {
         Ok(result) => {
             if result.status.success() {
-                println!("✓ Man database updated");
+                crate::logger::success("Man database updated");
             } else {
-                println!("⚠ Warning: mandb command failed (this is usually okay)");
+                crate::logger::warning("mandb command failed (this is usually okay)");
             }
         }
         Err(_) => {
-            println!("⚠ Warning: Could not run mandb (this is usually okay)");
+            crate::logger::warning("Could not run mandb (this is usually okay)");
         }
     }
 
-    println!("\n✓ Installation complete!");
-    println!("  Try: man bot");
+    println!();
+    crate::logger::success("Installation complete!");
+    crate::logger::info("Try: man bot");
     Ok(())
 }

@@ -97,7 +97,7 @@ fn parse_dependencies(content: &str) -> Vec<Package> {
             let line = format!("{} = \"{}\"", key, version);
             match Package::from_str(&line) {
                 Ok(pkg) => packages.push(pkg),
-                Err(e) => eprintln!("✗ Warning: Skipping invalid dependency: {}", e),
+                Err(e) => crate::logger::warning(&format!("Skipping invalid dependency: {}", e)),
             }
         }
     }
@@ -109,7 +109,7 @@ fn ensure_cache_directory() -> Result<(), BotfileError> {
     let cache_path_str = paths::mk_cache_path()?;
     let cache_path = Path::new(&cache_path_str);
     if !cache_path.exists() {
-        println!("Creating cache directory at {}...", cache_path.display());
+        crate::logger::info(&format!("Creating cache directory at {}...", cache_path.display()));
         fs::create_dir_all(cache_path).map_err(|e| BotfileError::FailedToCreateDirectory {
             path: cache_path_str.clone(),
             source: e,
@@ -129,12 +129,12 @@ fn ensure_addons_directory() -> Result<(), BotfileError> {
     }
 
     if !addons_path.exists() {
-        println!("addons dir does not exist. creating...");
+        crate::logger::info("Creating addons directory...");
         fs::create_dir(addons_path).map_err(|e| BotfileError::FailedToCreateDirectory {
             path: addons_path_str.clone(),
             source: e,
         })?;
-        println!("addons dir created");
+        crate::logger::success("Addons directory created");
     }
     Ok(())
 }
@@ -163,7 +163,7 @@ pub fn init() -> Result<(), BotfileError> {
    })?;
 
    let project_name = if !exists {
-       println!("Creating Botfile");
+       crate::logger::info("Creating Botfile");
        let dir_name = paths::get_current_dir_name()?;
        let content = format!("[package]\nname = \"{}\"\nversion = \"0.1.0\"\n\n[deps]", dir_name);
        let mut file = fs::File::create("Botfile")
@@ -177,23 +177,23 @@ pub fn init() -> Result<(), BotfileError> {
                path: "Botfile".to_string(),
                source: e,
            })?;
-       println!("✓ Botfile created");
+       crate::logger::success("Botfile created");
        dir_name
    } else {
-       println!("Botfile already exists");
+       crate::logger::info("Botfile already exists");
        get_project_name(&botfile_path)?
    };
 
    ensure_addons_directory()?;
 
-   println!("Installing Godot editor plugins...");
+   crate::logger::info("Installing Godot editor plugins...");
    crate::godot_addons::extract_addons(&paths::mk_addons_path()?)?;
-   println!("✓ Installed require addon");
-   println!("✓ Installed godotbot addon");
+   crate::logger::success("Installed require addon");
+   crate::logger::success("Installed godotbot addon");
 
-   println!("Configuring project.godot...");
+   crate::logger::info("Configuring project.godot...");
    crate::godot_project::ensure_project_godot(&project_name)?;
-   println!("✓ project.godot configured");
+   crate::logger::success("project.godot configured");
 
    Ok(())
 }
@@ -226,7 +226,7 @@ pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
         })?;
 
     let new_content = if content.contains(package_spec) {
-        eprintln!("Warning: {} is already in Botfile. Updating version...", package_spec);
+        crate::logger::warning(&format!("{} is already in Botfile. Updating version...", package_spec));
         update_dependency(&content, package_spec, version)
     } else {
         add_dependency(&content, package_spec, version)
@@ -239,9 +239,9 @@ pub fn add(args: Vec<String>) -> Result<(), BotfileError> {
         })?;
 
     if content.contains(package_spec) {
-        println!("✓ Updated {} to {}", package_spec, version);
+        crate::logger::success(&format!("Updated {} to {}", package_spec, version));
     } else {
-        println!("✓ Added {} {} to Botfile", package_spec, version);
+        crate::logger::success(&format!("Added {} {} to Botfile", package_spec, version));
     }
 
     Ok(())
@@ -578,18 +578,18 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
     ensure_addons_directory()?;
 
     if direct_deps.is_empty() {
-        println!("No dependencies to install");
+        crate::logger::info("No dependencies to install");
         return Ok(());
     }
 
-    println!("Resolving dependencies...");
+    crate::logger::info("Resolving dependencies...");
 
     let all_deps = resolve_transitive_dependencies(&direct_deps)?;
     let total = all_deps.len();
     let transitive = total - direct_deps.len();
 
-    println!("Found {} total dependencies ({} direct, {} transitive)",
-             total, direct_deps.len(), transitive);
+    crate::logger::info(&format!("Found {} total dependencies ({} direct, {} transitive)",
+             total, direct_deps.len(), transitive));
 
     crate::logger::info(&format!("Installing {} package(s)...", total));
 
@@ -669,11 +669,11 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
 
         // Download and extract to read nested Botfile
         if let Err(e) = pkg.download() {
-            eprintln!("✗ Warning: Failed to download {}/{}: {}", pkg.author, pkg.name, e);
+            crate::logger::warning(&format!("Failed to download {}/{}: {}", pkg.author, pkg.name, e));
             continue;
         }
         if let Err(e) = pkg.extract() {
-            eprintln!("✗ Warning: Failed to extract {}/{}: {}", pkg.author, pkg.name, e);
+            crate::logger::warning(&format!("Failed to extract {}/{}: {}", pkg.author, pkg.name, e));
             continue;
         }
 
@@ -685,9 +685,9 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
                     // Version conflict detection
                     if let Some(existing) = resolved.get(&dep_key) {
                         if existing.version != dep.version {
-                            eprintln!("⚠ Warning: Version conflict for '{}': {} vs {} (from {})",
-                                dep_key, existing.version, dep.version, pkg.name);
-                            eprintln!("  Using version {} (prioritizing earlier resolution)", existing.version);
+                            crate::logger::warning(&format!("Version conflict for '{}': {} vs {} (from {})",
+                                dep_key, existing.version, dep.version, pkg.name));
+                            crate::logger::warning(&format!("Using version {} (prioritizing earlier resolution)", existing.version));
                             continue;
                         }
                     } else {
@@ -698,7 +698,7 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
                 }
             }
             Err(e) => {
-                eprintln!("✗ Warning: Failed to read Botfile for {}/{}: {}", pkg.author, pkg.name, e);
+                crate::logger::warning(&format!("Failed to read Botfile for {}/{}: {}", pkg.author, pkg.name, e));
             }
         }
     }

@@ -102,19 +102,19 @@ impl Package {
                 request = request.header("Authorization", format!("Bearer {}", token));
             }
             Ok(None) => {},
-            Err(e) => eprintln!("Warning: Failed to read GitHub token: {}", e),
+            Err(e) => crate::logger::warning(&format!("Failed to read GitHub token: {}", e)),
         }
 
         let response = request.send()
             .map_err(|e| {
-                eprintln!("✗ Network error: {}", e);
+                crate::logger::error(&format!("Network error: {}", e));
                 io::Error::new(io::ErrorKind::Other, "Failed to download")
             })?;
 
         response.error_for_status().map_err(|e| {
-            eprintln!("✗ HTTP error: {}", e);
-            eprintln!("  URL: {}", self.mk_url());
-            eprintln!("  This usually means the tag doesn't exist or the repo is private");
+            crate::logger::error(&format!("HTTP error: {}", e));
+            crate::logger::error(&format!("URL: {}", self.mk_url()));
+            crate::logger::error("This usually means the tag doesn't exist or the repo is private");
             io::Error::new(io::ErrorKind::NotFound, "Package not found")
         })
     }
@@ -293,7 +293,7 @@ impl Package {
             } else if !l.is_empty() {
                 match Package::from_str(l) {
                     Ok(pkg) => packages.push(pkg),
-                    Err(e) => eprintln!("✗ Warning: Skipping invalid dependency: {}", e),
+                    Err(e) => crate::logger::warning(&format!("Skipping invalid dependency: {}", e)),
                 }
             }
         }

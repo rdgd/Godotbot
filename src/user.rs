@@ -143,10 +143,10 @@ fn config_set(key: &str, value: &str) -> Result<(), UserError> {
     write_config(&cfg)?;
 
     if key == "github-token" {
-        println!("✓ GitHub token configured");
-        println!("  You can now install from private repositories");
+        crate::logger::success("GitHub token configured");
+        crate::logger::info("You can now install from private repositories");
     } else {
-        println!("✓ Set {} = {}", key, value);
+        crate::logger::success(&format!("Set {} = {}", key, value));
     }
     Ok(())
 }
@@ -211,15 +211,15 @@ pub fn clean() -> Result<(), UserError> {
     let cache_path = Path::new(&cache_path_str);
 
     if !cache_path.exists() {
-        println!("Cache directory doesn't exist. Nothing to clean!");
+        crate::logger::info("Cache directory doesn't exist. Nothing to clean!");
         return Ok(());
     }
 
-    println!("Cleaning cache at {}...", cache_path.display());
+    crate::logger::info(&format!("Cleaning cache at {}...", cache_path.display()));
     fs::remove_dir_all(cache_path).map_err(|e| UserError::CouldNotDeleteCache {
         path: cache_path_str.clone(),
         source: e,
     })?;
-    println!("✓ Cache cleared successfully!");
+    crate::logger::success("Cache cleared successfully!");
     Ok(())
 }
