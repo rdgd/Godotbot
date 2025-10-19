@@ -2,16 +2,11 @@ use crate::manual;
 use crate::user;
 use crate::botfile;
 use crate::upgrade;
+use clap::{Parser, Subcommand};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum CLIError {
-    #[error("Unknown command")]
-    CommandNotFound,
-
-    #[error("No command provided")]
-    NoArgument,
-
     #[error(transparent)]
     Botfile(#[from] botfile::BotfileError),
 
@@ -28,57 +23,123 @@ pub enum CLIError {
     Upgrade(#[from] upgrade::UpdateError),
 }
 
-#[derive(Debug)]
+#[derive(Parser)]
+#[command(name = "bot")]
+#[command(about = "GODOBOT - Goes and does things for your Godot projects. Good little bot!", long_about = None)]
+#[command(version)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Commands,
+
+    /// Show detailed output
+    #[arg(short, long, global = true)]
+    pub verbose: bool,
+
+    /// Show only errors
+    #[arg(short, long, global = true)]
+    pub quiet: bool,
+}
+
+#[derive(Subcommand)]
 pub enum Commands {
-    Init,
+    /// Create a new Botfile in the current directory
+    Init {
+        /// Project name (optional)
+        name: Option<String>,
+    },
+
+    /// Add a dependency (e.g., bot add author/project v1.0.0)
+    Add {
+        /// Package name (author/project or path:../local-addon)
+        package: String,
+        /// Version (e.g., v1.0.0)
+        version: String,
+    },
+
+    /// Remove a dependency from Botfile
+    Remove {
+        /// Package name to remove
+        package: String,
+        /// Keep installed files (don't delete)
+        #[arg(long)]
+        keep: bool,
+    },
+
+    /// Download and install all dependencies from Botfile
     Install,
-    Add,
-    Clean,
-    Help,
-    Config,
-    InstallCompletions,
+
+    /// Show all dependencies and their installation status
     List,
-    Remove,
+
+    /// Verify that all dependencies are valid and accessible
     Verify,
+
+    /// Check for newer versions of dependencies
     Outdated,
-    Update,
+
+    /// Update dependencies to latest versions
+    Update {
+        /// Specific packages to update (updates all if not specified)
+        packages: Vec<String>,
+    },
+
+    /// Upgrade bot to the latest version
     Upgrade,
+
+    /// Clear the global package cache (~/.bot/cache)
+    Clean,
+
+    /// Manage configuration
+    Config {
+        /// Action (set or get)
+        action: String,
+        /// Key (e.g., github-token)
+        key: String,
+        /// Value (for set action)
+        value: Option<String>,
+    },
+
+    /// Install shell completions and man page
+    InstallCompletions {
+        /// Shell to generate completions for (bash, zsh, fish, powershell, elvish)
+        #[arg(long)]
+        shell: Option<String>,
+    },
 }
 
 impl Commands {
-    fn from_str(st: &str) -> Result<Self, CLIError> {
-        match st {
-            "init" => Ok(Commands::Init),
-            "install" => Ok(Commands::Install),
-            "add" => Ok(Commands::Add),
-            "clean" => Ok(Commands::Clean),
-            "config" => Ok(Commands::Config),
-            "help" => Ok(Commands::Help),
-            "install-completions" => Ok(Commands::InstallCompletions),
-            "list" => Ok(Commands::List),
-            "remove" => Ok(Commands::Remove),
-            "verify" => Ok(Commands::Verify),
-            "outdated" => Ok(Commands::Outdated),
-            "update" => Ok(Commands::Update),
-            "upgrade" => Ok(Commands::Upgrade),
-            _ => Err(CLIError::CommandNotFound)
-        }
-    }
-
-    pub fn call(&self, args: Vec<String>) -> Result<(), CLIError> {
+    pub fn call(&self) -> Result<(), CLIError> {
         match self {
-            Commands::Init => botfile::init(args)?,
-            Commands::Config => user::configure(args)?,
-            Commands::Add => botfile::add(args)?,
-            Commands::Install => botfile::install(args)?,
+            Commands::Init { name } => {
+                let args = name.as_ref().map(|n| vec![n.clone()]).unwrap_or_default();
+                botfile::init(args)?
+            },
+            Commands::Config { action, key, value } => {
+                let mut args = vec![action.clone(), key.clone()];
+                if let Some(v) = value {
+                    args.push(v.clone());
+                }
+                user::configure(args)?
+            },
+            Commands::Add { package, version } => {
+                botfile::add(vec![package.clone(), version.clone()])?
+            },
+            Commands::Install => botfile::install(vec![])?,
             Commands::Clean => user::clean()?,
-            Commands::Help => { manual::help(); },
-            Commands::InstallCompletions => manual::install_completions()?,
+            Commands::InstallCompletions { shell } => {
+                manual::install_completions(shell.as_deref())?
+            },
             Commands::List => botfile::list()?,
-            Commands::Remove => botfile::remove(args)?,
+            Commands::Remove { package, keep } => {
+                let mut args = vec![package.clone()];
+                if *keep {
+                    args.push("--keep".to_string());
+                }
+                botfile::remove(args)?
+            },
             Commands::Verify => botfile::verify()?,
             Commands::Outdated => botfile::outdated()?,
-            Commands::Update => botfile::update(args)?,
+            Commands::Update { packages } => botfile::update(packages.clone())?,
             Commands::Upgrade => upgrade::perform_update(true)?,
         }
         Ok(())
@@ -97,41 +158,9 @@ pub fn print_banner() {
                                                                                                                      "#);
 }
 
-pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<String>), CLIError> {
-    if args.len() == 1 { return Err(CLIError::NoArgument); }
-
-    let mut log_level = crate::logger::LogLevel::Normal;
-    let mut idx = 1;
-
-    while idx < args.len() {
-        match args[idx].as_str() {
-            "--verbose" | "-v" => {
-                log_level = crate::logger::LogLevel::Verbose;
-                idx += 1;
-            }
-            "--quiet" | "-q" => {
-                log_level = crate::logger::LogLevel::Quiet;
-                idx += 1;
-            }
-            _ => break,
-        }
-    }
-
-    crate::logger::init(log_level);
-
-    if idx >= args.len() {
-        return Err(CLIError::NoArgument);
-    }
-
-    match Commands::from_str(&args[idx]) {
-        Ok(cmd) => Ok((cmd, args[idx + 1..].to_vec())),
-        Err(e) => Err(e)
-    }
-}
-
 pub fn fail<E: std::fmt::Display>(e: E) {
     crate::logger::error(&format!("{}", e));
-    eprintln!("\nRun 'bot help' for usage information.");
+    eprintln!("\nRun 'bot --help' for usage information.");
 }
 
 
