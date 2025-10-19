@@ -1,35 +1,26 @@
 use std::fs;
 use std::path::Path;
 use std::io;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum ManualError {
-    CouldNotCreateDirectory { path: String, source: io::Error },
-    CouldNotWriteManPage { path: String, source: io::Error },
+    #[error("Cannot create directory '{path}': {source}. Try running with sudo: sudo bot install-completions")]
+    CouldNotCreateDirectory {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
+
+    #[error("Cannot write to '{path}': {source}. Try running with sudo: sudo bot install-completions")]
+    CouldNotWriteManPage {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
+
+    #[error("Permission denied when accessing '{path}'. Try running with sudo: sudo bot install-completions")]
     PermissionDenied { path: String },
-}
-
-impl std::fmt::Display for ManualError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CouldNotCreateDirectory { path, source } =>
-                write!(f, "Cannot create directory '{}': {}. Try running with sudo: sudo bot install-completions", path, source),
-            Self::CouldNotWriteManPage { path, source } =>
-                write!(f, "Cannot write to '{}': {}. Try running with sudo: sudo bot install-completions", path, source),
-            Self::PermissionDenied { path } =>
-                write!(f, "Permission denied when accessing '{}'. Try running with sudo: sudo bot install-completions", path),
-        }
-    }
-}
-
-impl std::error::Error for ManualError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::CouldNotCreateDirectory { source, .. } => Some(source),
-            Self::CouldNotWriteManPage { source, .. } => Some(source),
-            Self::PermissionDenied { .. } => None,
-        }
-    }
 }
 
 pub fn help() {

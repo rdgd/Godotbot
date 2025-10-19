@@ -3,92 +3,71 @@ use std::io::Write;
 use std::path::Path;
 use crate::paths;
 use crate::package::Package;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum BotfileError {
-    FailedToCreateBotfile { path: String, source: std::io::Error },
-    FailedToWriteBotfile { path: String, source: std::io::Error },
+    #[error("Couldn't create Botfile at '{path}': {source}")]
+    FailedToCreateBotfile {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("Couldn't write to Botfile at '{path}': {source}")]
+    FailedToWriteBotfile {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("'add' command requires two arguments: <author/project> <version>\nUsage: bot add author/project v1.0.0")]
     NoAddArgument,
+
+    #[error("'remove' command requires at least one argument: <author/project>\nUsage: bot remove author/project")]
     NoRemoveArgument,
+
+    #[error("Botfile not found at '{path}'. Run 'bot init' first.")]
     MissingBotfile { path: String },
-    CouldNotReadBotfile { path: String, source: std::io::Error },
+
+    #[error("Couldn't read Botfile at '{path}': {source}")]
+    CouldNotReadBotfile {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("Package '{package}' must be in format 'author/project'")]
     BadFormat { package: String },
-    IoError { context: String, source: std::io::Error },
-    Path(crate::paths::PathError),
+
+    #[error("{context}: {source}")]
+    IoError {
+        context: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error(transparent)]
+    Path(#[from] crate::paths::PathError),
+
+    #[error("Can't unpack dependencies because you have a file named 'addons' at '{path}'. The addons directory should be a directory, not a file!")]
     AddonsFileExists { path: String },
-    FailedToCreateDirectory { path: String, source: std::io::Error },
-    GodotAddons(crate::godot_addons::GodotAddonsError),
-    GodotProject(crate::godot_project::GodotProjectError),
+
+    #[error("Failed to create directory '{path}': {source}")]
+    FailedToCreateDirectory {
+        path: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error(transparent)]
+    GodotAddons(#[from] crate::godot_addons::GodotAddonsError),
+
+    #[error(transparent)]
+    GodotProject(#[from] crate::godot_project::GodotProjectError),
+
+    #[error("Package '{package}' not found in Botfile")]
     PackageNotFound { package: String },
-}
-
-impl std::fmt::Display for BotfileError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::FailedToCreateBotfile { path, source } =>
-                write!(f, "Couldn't create Botfile at '{}': {}", path, source),
-            Self::CouldNotReadBotfile { path, source } =>
-                write!(f, "Couldn't read Botfile at '{}': {}", path, source),
-            Self::FailedToWriteBotfile { path, source } =>
-                write!(f, "Couldn't write to Botfile at '{}': {}", path, source),
-            Self::NoAddArgument =>
-                write!(f, "'add' command requires two arguments: <author/project> <version>\nUsage: bot add author/project v1.0.0"),
-            Self::NoRemoveArgument =>
-                write!(f, "'remove' command requires at least one argument: <author/project>\nUsage: bot remove author/project"),
-            Self::MissingBotfile { path } =>
-                write!(f, "Botfile not found at '{}'. Run 'bot init' first.", path),
-            Self::BadFormat { package } =>
-                write!(f, "Package '{}' must be in format 'author/project'", package),
-            Self::IoError { context, source } =>
-                write!(f, "{}: {}", context, source),
-            Self::Path(e) =>
-                write!(f, "{}", e),
-            Self::AddonsFileExists { path } =>
-                write!(f, "Can't unpack dependencies because you have a file named 'addons' at '{}'. The addons directory should be a directory, not a file!", path),
-            Self::FailedToCreateDirectory { path, source } =>
-                write!(f, "Failed to create directory '{}': {}", path, source),
-            Self::GodotAddons(e) =>
-                write!(f, "{}", e),
-            Self::GodotProject(e) =>
-                write!(f, "{}", e),
-            Self::PackageNotFound { package } =>
-                write!(f, "Package '{}' not found in Botfile", package),
-        }
-    }
-}
-
-impl std::error::Error for BotfileError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::FailedToCreateBotfile { source, .. } => Some(source),
-            Self::FailedToWriteBotfile { source, .. } => Some(source),
-            Self::CouldNotReadBotfile { source, .. } => Some(source),
-            Self::IoError { source, .. } => Some(source),
-            Self::FailedToCreateDirectory { source, .. } => Some(source),
-            Self::Path(e) => Some(e),
-            Self::GodotAddons(e) => Some(e),
-            Self::GodotProject(e) => Some(e),
-            _ => None,
-        }
-    }
-}
-
-impl From<crate::paths::PathError> for BotfileError {
-    fn from(err: crate::paths::PathError) -> Self {
-        BotfileError::Path(err)
-    }
-}
-
-impl From<crate::godot_addons::GodotAddonsError> for BotfileError {
-    fn from(err: crate::godot_addons::GodotAddonsError) -> Self {
-        BotfileError::GodotAddons(err)
-    }
-}
-
-impl From<crate::godot_project::GodotProjectError> for BotfileError {
-    fn from(err: crate::godot_project::GodotProjectError) -> Self {
-        BotfileError::GodotProject(err)
-    }
 }
 
 fn validate_package_spec(package_spec: &str) -> bool {

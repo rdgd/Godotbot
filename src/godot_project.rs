@@ -1,27 +1,16 @@
 use std::fs;
 use std::path::Path;
 use std::collections::HashMap;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum GodotProjectError {
-    IoError { context: String, source: std::io::Error },
-}
-
-impl std::fmt::Display for GodotProjectError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::IoError { context, source } =>
-                write!(f, "{}: {}", context, source),
-        }
-    }
-}
-
-impl std::error::Error for GodotProjectError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IoError { source, .. } => Some(source),
-        }
-    }
+    #[error("{context}: {source}")]
+    IoError {
+        context: String,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 #[derive(Debug)]

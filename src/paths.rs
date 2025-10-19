@@ -1,22 +1,14 @@
 use std::env;
 use std::io;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum PathError {
+    #[error("Home directory not found. Please set HOME (Unix/macOS) or USERPROFILE (Windows) environment variable")]
     HomeNotSet,
-    CurrentDirError(io::Error),
-}
 
-impl std::fmt::Display for PathError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::HomeNotSet => write!(
-                f,
-                "Home directory not found. Please set HOME (Unix/macOS) or USERPROFILE (Windows) environment variable"
-            ),
-            Self::CurrentDirError(e) => write!(f, "Failed to get current directory: {}", e),
-        }
-    }
+    #[error("Failed to get current directory: {0}")]
+    CurrentDirError(#[source] io::Error),
 }
 
 /// Get the user's home directory, trying HOME first (Unix/macOS) then USERPROFILE (Windows)
@@ -24,15 +16,6 @@ fn get_home_dir() -> Result<String, PathError> {
     env::var("HOME")
         .or_else(|_| env::var("USERPROFILE"))
         .map_err(|_| PathError::HomeNotSet)
-}
-
-impl std::error::Error for PathError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::HomeNotSet => None,
-            Self::CurrentDirError(e) => Some(e),
-        }
-    }
 }
 
 pub fn full_botfile_path() -> Result<String, PathError> {
