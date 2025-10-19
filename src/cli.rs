@@ -1,6 +1,7 @@
 use crate::manual;
 use crate::user;
 use crate::botfile;
+use crate::upgrade;
 
 #[derive(Debug)]
 pub enum CLIParseError {
@@ -15,6 +16,7 @@ pub enum CLIError {
     Config(user::ConfigError),
     User(user::UserError),
     Manual(manual::ManualError),
+    Upgrade(upgrade::UpdateError),
 }
 
 impl std::fmt::Display for CLIError {
@@ -25,6 +27,7 @@ impl std::fmt::Display for CLIError {
             CLIError::Config(e) => write!(f, "{}", e),
             CLIError::User(e) => write!(f, "{}", e),
             CLIError::Manual(e) => write!(f, "{}", e),
+            CLIError::Upgrade(e) => write!(f, "{}", e),
         }
     }
 }
@@ -37,6 +40,7 @@ impl std::error::Error for CLIError {
             CLIError::Config(e) => Some(e),
             CLIError::User(e) => Some(e),
             CLIError::Manual(e) => Some(e),
+            CLIError::Upgrade(e) => Some(e),
         }
     }
 }
@@ -71,6 +75,12 @@ impl From<manual::ManualError> for CLIError {
     }
 }
 
+impl From<upgrade::UpdateError> for CLIError {
+    fn from(err: upgrade::UpdateError) -> Self {
+        CLIError::Upgrade(err)
+    }
+}
+
 impl std::fmt::Display for CLIParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -96,6 +106,7 @@ pub enum Commands {
     Verify,
     Outdated,
     Update,
+    Upgrade,
 }
 
 impl Commands {
@@ -113,6 +124,7 @@ impl Commands {
             "verify" => Ok(Commands::Verify),
             "outdated" => Ok(Commands::Outdated),
             "update" => Ok(Commands::Update),
+            "upgrade" => Ok(Commands::Upgrade),
             _ => Err(CLIParseError::CommandNotFound)
         }
     }
@@ -131,6 +143,7 @@ impl Commands {
             Commands::Verify => botfile::verify()?,
             Commands::Outdated => botfile::outdated()?,
             Commands::Update => botfile::update(args)?,
+            Commands::Upgrade => upgrade::perform_update(true)?,
         }
         Ok(())
     }

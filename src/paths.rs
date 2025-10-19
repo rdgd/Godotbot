@@ -55,6 +55,11 @@ pub fn mk_config_path() -> Result<String, PathError> {
     Ok(format!("{}/.bot/config", home))
 }
 
+pub fn mk_bot_dir() -> Result<String, PathError> {
+    let home = get_home_dir()?;
+    Ok(format!("{}/.bot", home))
+}
+
 pub fn get_current_dir_name() -> Result<String, PathError> {
     let current_dir = env::current_dir().map_err(PathError::CurrentDirError)?;
     let dir_name = current_dir

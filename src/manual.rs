@@ -45,6 +45,7 @@ pub fn help() {
   println!("  verify                  Verify that all dependencies are valid and accessible");
   println!("  outdated                Check for newer versions of dependencies");
   println!("  update [pkg]            Update dependencies to latest versions");
+  println!("  upgrade                 Upgrade bot to the latest version");
   println!("  clean                   Clear the global package cache (~/.bot/cache)");
   println!("  config set <key> <val>  Set configuration (e.g., github-token)");
   println!("  config get <key>        Get configuration value");
@@ -60,6 +61,7 @@ pub fn help() {
   println!("  bot list");
   println!("  bot outdated");
   println!("  bot update");
+  println!("  bot upgrade                           # Update bot itself");
   println!("  bot remove dialogic-godot/dialogic");
   println!("  bot verify");
   println!("  bot --verbose install");
