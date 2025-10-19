@@ -131,7 +131,7 @@ pub fn parse_args(args: Vec<String>) -> std::result::Result<(Commands, Vec<Strin
 
 pub fn fail<E: std::fmt::Display>(e: E) {
     crate::logger::error(&format!("{}", e));
-    manual::help();
+    eprintln!("\nRun 'bot help' for usage information.");
 }
 
 
