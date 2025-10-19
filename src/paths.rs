@@ -52,3 +52,165 @@ pub fn get_current_dir_name() -> Result<String, PathError> {
         .to_string();
     Ok(dir_name)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+
+    // ===== get_home_dir() =====
+
+    #[test]
+    fn test_get_home_dir_with_home_set() {
+        unsafe {
+            env::set_var("HOME", "/home/testuser");
+        }
+        let result = get_home_dir();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "/home/testuser");
+        unsafe {
+            env::remove_var("HOME");
+        }
+    }
+
+    #[test]
+    fn test_get_home_dir_with_userprofile_set() {
+        unsafe {
+            env::remove_var("HOME");
+            env::set_var("USERPROFILE", "C:\\Users\\testuser");
+        }
+        let result = get_home_dir();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "C:\\Users\\testuser");
+        unsafe {
+            env::remove_var("USERPROFILE");
+        }
+    }
+
+    #[test]
+    fn test_get_home_dir_prefers_home() {
+        unsafe {
+            env::set_var("HOME", "/home/testuser");
+            env::set_var("USERPROFILE", "C:\\Users\\other");
+        }
+        let result = get_home_dir();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "/home/testuser");
+        unsafe {
+            env::remove_var("HOME");
+            env::remove_var("USERPROFILE");
+        }
+    }
+
+    // ===== mk_cache_path() =====
+
+    #[test]
+    fn test_mk_cache_path_unix() {
+        unsafe {
+            env::set_var("HOME", "/home/testuser");
+        }
+        let result = mk_cache_path();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "/home/testuser/.bot/cache");
+        unsafe {
+            env::remove_var("HOME");
+        }
+    }
+
+    #[test]
+    fn test_mk_cache_path_windows() {
+        unsafe {
+            env::remove_var("HOME");
+            env::set_var("USERPROFILE", "C:\\Users\\testuser");
+        }
+        let result = mk_cache_path();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "C:\\Users\\testuser/.bot/cache");
+        unsafe {
+            env::remove_var("USERPROFILE");
+        }
+    }
+
+    // ===== mk_config_path() =====
+
+    #[test]
+    fn test_mk_config_path_unix() {
+        unsafe {
+            env::set_var("HOME", "/home/testuser");
+        }
+        let result = mk_config_path();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "/home/testuser/.bot/config");
+        unsafe {
+            env::remove_var("HOME");
+        }
+    }
+
+    #[test]
+    fn test_mk_config_path_windows() {
+        unsafe {
+            env::remove_var("HOME");
+            env::set_var("USERPROFILE", "C:\\Users\\testuser");
+        }
+        let result = mk_config_path();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "C:\\Users\\testuser/.bot/config");
+        unsafe {
+            env::remove_var("USERPROFILE");
+        }
+    }
+
+    // ===== mk_bot_dir() =====
+
+    #[test]
+    fn test_mk_bot_dir_unix() {
+        unsafe {
+            env::set_var("HOME", "/home/testuser");
+        }
+        let result = mk_bot_dir();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "/home/testuser/.bot");
+        unsafe {
+            env::remove_var("HOME");
+        }
+    }
+
+    #[test]
+    fn test_mk_bot_dir_windows() {
+        unsafe {
+            env::remove_var("HOME");
+            env::set_var("USERPROFILE", "C:\\Users\\testuser");
+        }
+        let result = mk_bot_dir();
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "C:\\Users\\testuser/.bot");
+        unsafe {
+            env::remove_var("USERPROFILE");
+        }
+    }
+
+    // ===== full_botfile_path() and mk_addons_path() =====
+    // These use current_dir() which we can't easily mock, so we just test they work
+
+    #[test]
+    fn test_full_botfile_path_returns_ok() {
+        let result = full_botfile_path();
+        assert!(result.is_ok());
+        assert!(result.unwrap().ends_with("/Botfile"));
+    }
+
+    #[test]
+    fn test_mk_addons_path_returns_ok() {
+        let result = mk_addons_path();
+        assert!(result.is_ok());
+        assert!(result.unwrap().ends_with("/addons"));
+    }
+
+    #[test]
+    fn test_get_current_dir_name_returns_ok() {
+        let result = get_current_dir_name();
+        assert!(result.is_ok());
+        // Should return a non-empty string
+        assert!(!result.unwrap().is_empty());
+    }
+}

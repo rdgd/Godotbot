@@ -731,3 +731,122 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
 
     Ok(resolved)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // ===== validate_package_spec() =====
+
+    #[test]
+    fn test_validate_package_spec_valid() {
+        assert!(validate_package_spec("author/repo"));
+        assert!(validate_package_spec("cool-dev/awesome-plugin"));
+        assert!(validate_package_spec("a/b"));
+    }
+
+    #[test]
+    fn test_validate_package_spec_invalid() {
+        assert!(!validate_package_spec("invalid"));
+        assert!(!validate_package_spec(""));
+        assert!(!validate_package_spec("nosl ash"));
+    }
+
+    #[test]
+    fn test_validate_package_spec_multiple_slashes() {
+        assert!(validate_package_spec("author/repo/extra"));
+    }
+
+    // ===== add_dependency() =====
+
+    #[test]
+    fn test_add_dependency_to_empty_deps() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\n";
+        let result = add_dependency(content, "author/repo", "v1.0.0");
+        
+        assert!(result.contains("[deps]"));
+        assert!(result.contains("author/repo"));
+        assert!(result.contains("v1.0.0"));
+    }
+
+    #[test]
+    fn test_add_dependency_to_existing_deps() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\nexisting/package = \"v1.0.0\"\n";
+        let result = add_dependency(content, "new/package", "v2.0.0");
+        
+        assert!(result.contains("existing/package"));
+        assert!(result.contains("new/package"));
+    }
+
+    // ===== update_dependency() =====
+
+    #[test]
+    fn test_update_dependency_existing() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\nauthor/repo = \"v1.0.0\"\n";
+        let result = update_dependency(content, "author/repo", "v2.0.0");
+        
+        assert!(result.contains("v2.0.0"));
+        assert!(!result.contains("v1.0.0"));
+    }
+
+    #[test]
+    fn test_update_dependency_adds_if_not_exists() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\n";
+        let result = update_dependency(content, "author/repo", "v1.0.0");
+        
+        assert!(result.contains("author/repo"));
+        assert!(result.contains("v1.0.0"));
+    }
+
+    // ===== parse_dependencies() =====
+
+    #[test]
+    fn test_parse_dependencies_empty() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\n";
+        let packages = parse_dependencies(content);
+        assert_eq!(packages.len(), 0);
+    }
+
+    #[test]
+    fn test_parse_dependencies_single() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\nauthor/repo = \"v1.0.0\"\n";
+        let packages = parse_dependencies(content);
+        assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].author, "author");
+        assert_eq!(packages[0].name, "repo");
+        assert_eq!(packages[0].version, "v1.0.0");
+    }
+
+    #[test]
+    fn test_parse_dependencies_multiple() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\nauthor1/repo1 = \"v1.0.0\"\nauthor2/repo2 = \"v2.0.0\"\n";
+        let packages = parse_dependencies(content);
+        assert_eq!(packages.len(), 2);
+    }
+
+    #[test]
+    fn test_parse_dependencies_strips_quotes() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\nauthor/repo = \"v1.0.0\"\n";
+        let packages = parse_dependencies(content);
+        // Version should not have quotes
+        assert_eq!(packages[0].version, "v1.0.0");
+    }
+
+    #[test]
+    fn test_parse_dependencies_with_local_paths() {
+        let content = "[package]\nname = \"test\"\n\n[deps]\npath:../local = \"local\"\n";
+        let packages = parse_dependencies(content);
+        assert_eq!(packages.len(), 1);
+        match &packages[0].source {
+            crate::package::PackageSource::Local { .. } => {},
+            _ => panic!("Expected local package source"),
+        }
+    }
+
+    #[test]
+    fn test_parse_dependencies_no_deps_section() {
+        let content = "[package]\nname = \"test\"\nversion = \"1.0.0\"\n";
+        let packages = parse_dependencies(content);
+        assert_eq!(packages.len(), 0);
+    }
+}

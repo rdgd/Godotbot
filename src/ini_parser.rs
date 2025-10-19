@@ -154,6 +154,17 @@ pub fn strip_quotes(value: &str) -> &str {
     value.trim_matches('"').trim_matches('\'')
 }
 
+/// Helper function to ensure a value is quoted
+pub fn ensure_quoted(value: &str) -> String {
+    if value.starts_with('"') && value.ends_with('"') {
+        value.to_string()
+    } else if value.starts_with('\'') && value.ends_with('\'') {
+        value.to_string()
+    } else {
+        format!("\"{}\"", value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
