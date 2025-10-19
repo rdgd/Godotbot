@@ -227,11 +227,18 @@ impl Package {
                     .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
                 let dest = PathBuf::from(dirname);
 
+                // Directory flattening during extraction
                 for entry_result in archive.entries()? {
                     let mut entry = entry_result?;
                     let path = entry.path()?;
+
+                    // GitHub archives wrap in top-level dir (repo-tag/)
+                    // Skip it to extract directly into addons/package-name/
                     let stripped = path.components().skip(1).collect::<PathBuf>();
 
+                    // Skip nested addons/ and .godot/ directories
+                    // Prevents: addons/foo/addons/bar -> addons/foo/bar
+                    // Avoids: .godot/ metadata files
                     if let Some(first) = stripped.components().next() {
                         let s = first.as_os_str().to_string_lossy();
                         if s == "addons" || s == ".godot" {
