@@ -277,6 +277,28 @@ bot config get github-token
 
 ## Utility Commands
 
+### `bot upgrade`
+Upgrade bot to the latest version.
+
+```bash
+bot upgrade
+```
+
+**Behavior:**
+- Checks GitHub releases for newer versions
+- Prompts for confirmation (default: yes)
+- Downloads appropriate binary for your platform (Linux/macOS/Windows)
+- Automatically replaces current binary
+- Creates backup of current version
+
+**Startup Check:**
+Bot automatically checks for updates on startup and displays a notification if a newer version is available. Run `bot upgrade` to install the update.
+
+**Supported Platforms:**
+- Linux (x86_64, aarch64)
+- macOS (x86_64, aarch64/Apple Silicon)
+- Windows (x86_64)
+
 ### `bot clean`
 Clear the global package cache.
 

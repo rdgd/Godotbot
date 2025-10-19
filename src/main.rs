@@ -9,6 +9,7 @@ mod godot_addons;
 mod godot_project;
 mod logger;
 mod github;
+mod upgrade;
 
 fn main() {
     cli::print_banner();
@@ -18,6 +19,8 @@ fn main() {
             cli::fail(err);
             std::process::exit(1)
         });
+
+    upgrade::check_for_updates_on_startup();
 
     match command.call(args) {
         Ok(_) => (),

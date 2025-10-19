@@ -44,6 +44,12 @@ Update dependencies to their latest GitHub releases. Updates the Botfile but
 does not install - run 'bot install' afterward. If no packages specified,
 updates all dependencies.
 .TP
+.B upgrade
+Upgrade bot itself to the latest version. Checks GitHub releases for newer versions,
+prompts for confirmation (default: yes), downloads the appropriate binary for your
+platform, and automatically replaces the current binary. Creates a backup of the
+current version. Bot automatically checks for updates on startup.
+.TP
 .B clean
 Clear the global package cache located at ~/.bot/cache.
 .TP
@@ -106,6 +112,9 @@ Update all packages:
 .TP
 Update specific package:
 .B bot update dialogic-godot/dialogic
+.TP
+Upgrade bot itself:
+.B bot upgrade
 .TP
 Verify dependencies:
 .B bot verify
