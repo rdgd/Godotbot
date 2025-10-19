@@ -1,5 +1,11 @@
+//! Global logging system with verbosity control.
+//!
+//! Singleton logger initialized early in main via CLI flags.
+//! Thread-safe using OnceLock for initialization.
+
 use std::sync::OnceLock;
 
+/// Logging verbosity levels
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LogLevel {
     Quiet,

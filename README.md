@@ -75,7 +75,7 @@ Bot uses a `Botfile` to define dependencies. Right now `[deps]` is the only requ
 In the `[deps]` section, the keys are `github-username/repo-name` and the values are any valid tag.
 
 ## Example `Botfile`
-```
+```toml
 [package]
 name = "my-project"
 version = "0.1.0"
@@ -83,9 +83,14 @@ version = "0.1.0"
 [deps]
 dialogic-godot/dialogic = "v2.0"
 ramokz/phantom-camera = "v0.7.0"
+path:../my-local-addon = "local"
 ```
 
-The `[package]` section is non-functional at the moment. Optional.
+**Package Sources:**
+- GitHub: `author/project = "version"`
+- Local path: `path:../relative/path = "any-version"`
+
+Local paths are copied directly into `addons/` without downloading.
 
 ## Private Repositories
 Bot supports private GitHub repositories using Personal Access Tokens (PAT).
@@ -180,11 +185,67 @@ GITHUB_TOKEN=ghp_xxx bot install
 ```
 
 **What it does:**
-- Reads dependencies from `[deps]` section in Botfile
-- Creates `addons/` directory in project root
-- Downloads packages from GitHub releases (as tar.gz)
+- Resolves transitive dependencies (dependencies of dependencies)
+- Detects and reports version conflicts
+- Downloads packages in parallel using all CPU cores
 - Uses cache (`~/.bot/cache` on Unix/macOS, `%USERPROFILE%\.bot\cache` on Windows) for faster re-installs
+- Skips nested `addons/` and `.godot/` directories during extraction
+- Labels packages as direct or transitive
 - Shows download progress with ETA
+
+### `bot list`
+Display all dependencies from the Botfile and their installation status.
+
+```bash
+bot list
+```
+
+Shows whether each package is installed in the addons/ directory.
+
+### `bot remove <author/project> [--keep]`
+Remove a dependency from the Botfile.
+
+```bash
+bot remove dialogic-godot/dialogic
+bot remove ramokz/phantom-camera --keep  # Keep addon files
+```
+
+**Behavior:**
+- Removes entry from Botfile
+- Deletes package from `addons/` by default
+- Use `--keep` flag to preserve addon files
+
+### `bot verify`
+Verify all Botfile dependencies exist on GitHub.
+
+```bash
+bot verify
+```
+
+Checks that each package version exists and can be downloaded. Useful for CI/CD validation.
+
+### `bot outdated`
+Check for newer versions of dependencies.
+
+```bash
+bot outdated
+```
+
+Queries GitHub releases API to find available updates. Respects GitHub token for rate limiting.
+
+### `bot update [author/project...]`
+Update dependencies to latest GitHub releases.
+
+```bash
+bot update                           # Update all packages
+bot update dialogic-godot/dialogic   # Update specific package
+```
+
+**Behavior:**
+- Fetches latest release tags from GitHub
+- Updates Botfile with new versions
+- Preserves existing versions if already latest
+- Does not install - run `bot install` afterward
 
 ## Configuration Commands
 
@@ -268,7 +329,48 @@ bot install
 
 **Note:** Environment variable takes precedence over config file value.
 
+## Global Flags
+
+### `--verbose` / `-v`
+Enable verbose logging for detailed operation output.
+
+```bash
+bot -v install
+bot --verbose outdated
+```
+
+### `--quiet` / `-q`
+Suppress all non-error output.
+
+```bash
+bot -q install
+bot --quiet update
+```
+
+Flags must appear before the command name.
+
 ---
+
+# Features
+
+## Dependency Resolution
+- **Transitive dependencies**: Automatically installs dependencies of dependencies
+- **Version conflict detection**: Warns when multiple packages require different versions
+- **Conflict resolution**: Prioritizes first-resolved version in conflict scenarios
+
+## Performance
+- **Parallel downloads**: Downloads multiple packages simultaneously using rayon
+- **Global cache**: Avoids re-downloading (`~/.bot/cache`)
+- **Progress tracking**: Real-time download progress with ETA
+
+## Directory Flattening
+- Skips nested `addons/` directories during extraction
+- Skips `.godot/` directories to avoid unnecessary files
+- Ensures clean addon structure in your project
+
+## Package Sources
+- **GitHub releases**: Standard `author/project = "version"` format
+- **Local paths**: `path:../relative/path` for development workflows
 
 # Recommended .gitignore
 ```

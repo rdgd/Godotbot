@@ -695,13 +695,24 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
     Ok(())
 }
 
+/// Resolve transitive dependencies using BFS traversal.
+///
+/// Algorithm:
+/// 1. Start with direct dependencies in queue
+/// 2. For each package: download, extract, read its Botfile
+/// 3. Add newly discovered dependencies to queue
+/// 4. Detect cycles using visited set
+/// 5. Handle version conflicts with "first wins" strategy
+///
+/// Returns HashMap<name, Package> for deduplication by package name.
 fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::collections::HashMap<String, Package>, BotfileError> {
     use std::collections::{HashMap, HashSet};
 
-    let mut resolved = HashMap::new();
-    let mut visited = HashSet::new();
-    let mut queue = Vec::new();
+    let mut resolved = HashMap::new();  // name -> Package (final resolved set)
+    let mut visited = HashSet::new();   // author/name (prevent re-processing)
+    let mut queue = Vec::new();          // BFS queue
 
+    // Seed queue with direct dependencies
     for pkg in direct_deps {
         let key = pkg.name.clone();
         resolved.insert(key.clone(), pkg.clone());
@@ -712,10 +723,11 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
         let key = format!("{}/{}", pkg.author, pkg.name);
 
         if visited.contains(&key) {
-            continue;
+            continue;  // Already processed this package
         }
         visited.insert(key.clone());
 
+        // Download and extract to read nested Botfile
         if let Err(e) = pkg.download() {
             eprintln!("✗ Warning: Failed to download {}/{}: {}", pkg.author, pkg.name, e);
             continue;
@@ -730,6 +742,7 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
                 for dep in transitive_deps {
                     let dep_key = dep.name.clone();
 
+                    // Version conflict detection
                     if let Some(existing) = resolved.get(&dep_key) {
                         if existing.version != dep.version {
                             eprintln!("⚠ Warning: Version conflict for '{}': {} vs {} (from {})",
@@ -738,6 +751,7 @@ fn resolve_transitive_dependencies(direct_deps: &[Package]) -> Result<std::colle
                             continue;
                         }
                     } else {
+                        // New dependency discovered
                         resolved.insert(dep_key.clone(), dep.clone());
                         queue.push(dep);
                     }
