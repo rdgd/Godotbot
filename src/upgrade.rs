@@ -6,35 +6,32 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::github;
 use crate::user;
 use crate::paths;
+use thiserror::Error;
 
 const REPO_AUTHOR: &str = "rdgd";
 const REPO_NAME: &str = "godotbot";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum UpdateError {
+    #[error("Already running the latest version")]
     AlreadyUpToDate,
+
+    #[error("No releases found for {}/{}", REPO_AUTHOR, REPO_NAME)]
     NoReleasesFound,
+
+    #[error("No binary available for your platform")]
     NoBinaryForPlatform,
+
+    #[error("Failed to download update: {0}")]
     DownloadFailed(String),
+
+    #[error("Failed to install update: {0}")]
     InstallFailed(String),
+
+    #[error("GitHub API error: {0}")]
     GitHub(String),
 }
-
-impl std::fmt::Display for UpdateError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::AlreadyUpToDate => write!(f, "Already running the latest version"),
-            Self::NoReleasesFound => write!(f, "No releases found for {}/{}", REPO_AUTHOR, REPO_NAME),
-            Self::NoBinaryForPlatform => write!(f, "No binary available for your platform"),
-            Self::DownloadFailed(e) => write!(f, "Failed to download update: {}", e),
-            Self::InstallFailed(e) => write!(f, "Failed to install update: {}", e),
-            Self::GitHub(e) => write!(f, "GitHub API error: {}", e),
-        }
-    }
-}
-
-impl std::error::Error for UpdateError {}
 
 pub fn check_for_updates(silent: bool) -> Result<Option<String>, UpdateError> {
     let latest = github::fetch_latest_release(REPO_AUTHOR, REPO_NAME)

@@ -2,95 +2,37 @@ use crate::manual;
 use crate::user;
 use crate::botfile;
 use crate::upgrade;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum CLIParseError {
+    #[error("Unknown command")]
     CommandNotFound,
-    NoArgument
+
+    #[error("No command provided")]
+    NoArgument,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum CLIError {
-    Parse(CLIParseError),
-    Botfile(botfile::BotfileError),
-    Config(user::ConfigError),
-    User(user::UserError),
-    Manual(manual::ManualError),
-    Upgrade(upgrade::UpdateError),
-}
+    #[error(transparent)]
+    Parse(#[from] CLIParseError),
 
-impl std::fmt::Display for CLIError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            CLIError::Parse(e) => write!(f, "{}", e),
-            CLIError::Botfile(e) => write!(f, "{}", e),
-            CLIError::Config(e) => write!(f, "{}", e),
-            CLIError::User(e) => write!(f, "{}", e),
-            CLIError::Manual(e) => write!(f, "{}", e),
-            CLIError::Upgrade(e) => write!(f, "{}", e),
-        }
-    }
-}
+    #[error(transparent)]
+    Botfile(#[from] botfile::BotfileError),
 
-impl std::error::Error for CLIError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            CLIError::Parse(e) => Some(e),
-            CLIError::Botfile(e) => Some(e),
-            CLIError::Config(e) => Some(e),
-            CLIError::User(e) => Some(e),
-            CLIError::Manual(e) => Some(e),
-            CLIError::Upgrade(e) => Some(e),
-        }
-    }
-}
+    #[error(transparent)]
+    Config(#[from] user::ConfigError),
 
-impl From<CLIParseError> for CLIError {
-    fn from(err: CLIParseError) -> Self {
-        CLIError::Parse(err)
-    }
-}
+    #[error(transparent)]
+    User(#[from] user::UserError),
 
-impl From<botfile::BotfileError> for CLIError {
-    fn from(err: botfile::BotfileError) -> Self {
-        CLIError::Botfile(err)
-    }
-}
+    #[error(transparent)]
+    Manual(#[from] manual::ManualError),
 
-impl From<user::ConfigError> for CLIError {
-    fn from(err: user::ConfigError) -> Self {
-        CLIError::Config(err)
-    }
+    #[error(transparent)]
+    Upgrade(#[from] upgrade::UpdateError),
 }
-
-impl From<user::UserError> for CLIError {
-    fn from(err: user::UserError) -> Self {
-        CLIError::User(err)
-    }
-}
-
-impl From<manual::ManualError> for CLIError {
-    fn from(err: manual::ManualError) -> Self {
-        CLIError::Manual(err)
-    }
-}
-
-impl From<upgrade::UpdateError> for CLIError {
-    fn from(err: upgrade::UpdateError) -> Self {
-        CLIError::Upgrade(err)
-    }
-}
-
-impl std::fmt::Display for CLIParseError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::CommandNotFound => write!(f, "Unknown command"),
-            Self::NoArgument => write!(f, "No command provided")
-        }
-    }
-}
-
-impl std::error::Error for CLIParseError {}
 
 #[derive(Debug)]
 pub enum Commands {

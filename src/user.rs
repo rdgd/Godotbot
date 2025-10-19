@@ -4,51 +4,47 @@ use crate::paths;
 use std::path::Path;
 use std::io;
 use crate::cli;
+use thiserror::Error;
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum UserError {
-    IoError { context: String, source: io::Error },
-    Path(crate::paths::PathError),
-    CouldNotReadConfig { path: String, source: io::Error },
-    CouldNotWriteConfig { path: String, source: io::Error },
-    CouldNotCreateDirectory { path: String, source: io::Error },
-    CouldNotDeleteCache { path: String, source: io::Error },
-}
+    #[error("{context}: {source}")]
+    IoError {
+        context: String,
+        #[source]
+        source: io::Error,
+    },
 
-impl std::fmt::Display for UserError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::IoError { context, source } => write!(f, "{}: {}", context, source),
-            Self::Path(e) => write!(f, "{}", e),
-            Self::CouldNotReadConfig { path, source } =>
-                write!(f, "Failed to read config file at '{}': {}", path, source),
-            Self::CouldNotWriteConfig { path, source } =>
-                write!(f, "Failed to write config file at '{}': {}", path, source),
-            Self::CouldNotCreateDirectory { path, source } =>
-                write!(f, "Failed to create directory '{}': {}", path, source),
-            Self::CouldNotDeleteCache { path, source } =>
-                write!(f, "Failed to delete cache directory '{}': {}", path, source),
-        }
-    }
-}
+    #[error(transparent)]
+    Path(#[from] crate::paths::PathError),
 
-impl std::error::Error for UserError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IoError { source, .. } => Some(source),
-            Self::Path(e) => Some(e),
-            Self::CouldNotReadConfig { source, .. } => Some(source),
-            Self::CouldNotWriteConfig { source, .. } => Some(source),
-            Self::CouldNotCreateDirectory { source, .. } => Some(source),
-            Self::CouldNotDeleteCache { source, .. } => Some(source),
-        }
-    }
-}
+    #[error("Failed to read config file at '{path}': {source}")]
+    CouldNotReadConfig {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
 
-impl From<crate::paths::PathError> for UserError {
-    fn from(err: crate::paths::PathError) -> Self {
-        UserError::Path(err)
-    }
+    #[error("Failed to write config file at '{path}': {source}")]
+    CouldNotWriteConfig {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
+
+    #[error("Failed to create directory '{path}': {source}")]
+    CouldNotCreateDirectory {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
+
+    #[error("Failed to delete cache directory '{path}': {source}")]
+    CouldNotDeleteCache {
+        path: String,
+        #[source]
+        source: io::Error,
+    },
 }
 
 #[derive(Debug)]
@@ -168,38 +164,19 @@ fn config_get(key: &str) -> Result<(), UserError> {
     Ok(())
 }
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum ConfigError {
+    #[error("'config' command requires a subcommand\n  Usage: bot config set <key> <value>")]
     NoSubcommand,
+
+    #[error("Unknown config subcommand '{0}'\n  Available: set, get")]
     UnknownSubcommand(String),
+
+    #[error("Missing required arguments")]
     MissingArguments,
-    User(UserError),
-}
 
-impl std::fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoSubcommand => write!(f, "'config' command requires a subcommand\n  Usage: bot config set <key> <value>"),
-            Self::UnknownSubcommand(s) => write!(f, "Unknown config subcommand '{}'\n  Available: set, get", s),
-            Self::MissingArguments => write!(f, "Missing required arguments"),
-            Self::User(e) => write!(f, "{}", e),
-        }
-    }
-}
-
-impl std::error::Error for ConfigError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::User(e) => Some(e),
-            _ => None,
-        }
-    }
-}
-
-impl From<UserError> for ConfigError {
-    fn from(err: UserError) -> Self {
-        ConfigError::User(err)
-    }
+    #[error(transparent)]
+    User(#[from] UserError),
 }
 
 pub fn configure(args: Vec<String>) -> Result<(), ConfigError> {

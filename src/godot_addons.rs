@@ -1,31 +1,20 @@
 use include_dir::{include_dir, Dir};
 use std::fs;
 use std::path::Path;
+use thiserror::Error;
 
 // Embed the godot submodule directories at compile time
 static REQUIRE_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot/require");
 static GODOTBOT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot/bot-editor-plugin");
 
-#[derive(Debug)]
+#[derive(Debug, Error)]
 pub enum GodotAddonsError {
-    IoError { context: String, source: std::io::Error },
-}
-
-impl std::fmt::Display for GodotAddonsError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::IoError { context, source } =>
-                write!(f, "{}: {}", context, source),
-        }
-    }
-}
-
-impl std::error::Error for GodotAddonsError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::IoError { source, .. } => Some(source),
-        }
-    }
+    #[error("{context}: {source}")]
+    IoError {
+        context: String,
+        #[source]
+        source: std::io::Error,
+    },
 }
 
 /// Extract the embedded Godot addons to the specified addons directory
