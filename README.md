@@ -2,7 +2,9 @@
 
 [![](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
-A CLI for managing Godot packages. It's your friendly helper robot for Godot projects - it's godotbot.
+Do you wish you could simply `require('some-library')` in GDScript? Well now you can. It's your friendly helper robot for Godot projects - it's godotbot.
+
+A CLI for managing Godot packages, an editor plugin for GUI management of plugins, and a dependency loading library for GDScript all rolled into one. 
 
 ## Table of Contents
 - [Overview](#overview)
@@ -75,7 +77,7 @@ Bot uses a `Botfile` to define dependencies. Right now `[deps]` is the only requ
 In the `[deps]` section, the keys are `github-username/repo-name` and the values are any valid tag.
 
 ## Example `Botfile`
-```toml
+```ini
 [package]
 name = "my-project"
 version = "0.1.0"
@@ -149,7 +151,7 @@ bot init
 ```
 
 Creates a template Botfile with the following structure:
-```toml
+```ini
 [package]
 name = "my-project"
 version = "0.1.0"
