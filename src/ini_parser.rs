@@ -90,11 +90,6 @@ impl IniFile {
         self.sections.get(section)
     }
 
-    /// Check if a section exists
-    pub fn has_section(&self, section: &str) -> bool {
-        self.sections.contains_key(section)
-    }
-
     /// Serialize back to INI format
     pub fn to_string(&self) -> String {
         let mut result = String::new();
@@ -112,11 +107,6 @@ impl IniFile {
         }
 
         result
-    }
-
-    /// Get all section names in order
-    pub fn sections(&self) -> &[String] {
-        &self.section_order
     }
 }
 
@@ -157,37 +147,11 @@ impl Section {
             self.entries.get(key).map(|value| (key, value))
         })
     }
-
-    /// Get all keys
-    pub fn keys(&self) -> impl Iterator<Item = &String> {
-        self.entry_order.iter()
-    }
-
-    /// Check if section is empty
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    /// Get number of entries
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
 }
 
 /// Helper function to strip quotes from a value
 pub fn strip_quotes(value: &str) -> &str {
     value.trim_matches('"').trim_matches('\'')
-}
-
-/// Helper function to ensure a value is quoted
-pub fn ensure_quoted(value: &str) -> String {
-    if value.starts_with('"') && value.ends_with('"') {
-        value.to_string()
-    } else if value.starts_with('\'') && value.ends_with('\'') {
-        value.to_string()
-    } else {
-        format!("\"{}\"", value)
-    }
 }
 
 #[cfg(test)]
