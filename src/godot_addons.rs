@@ -39,28 +39,8 @@ pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
         source: e,
     })?;
 
-    // Extract plugin directory contents to addons/require/
-    if let Some(plugin_dir) = REQUIRE_DIR.get_dir("plugin") {
-        extract_dir_contents(plugin_dir, &require_addon_path)?;
-    }
-
-    // Extract require.gd to addons/require/
-    if let Some(require_file) = REQUIRE_DIR.get_file("require.gd") {
-        let dest = require_addon_path.join("require.gd");
-        fs::write(&dest, require_file.contents()).map_err(|e| GodotAddonsError::IoError {
-            context: format!("Failed to write file '{}'", dest.display()),
-            source: e,
-        })?;
-    }
-
-    // Extract require_registry.gd to addons/require/
-    if let Some(registry_file) = REQUIRE_DIR.get_file("require_registry.gd") {
-        let dest = require_addon_path.join("require_registry.gd");
-        fs::write(&dest, registry_file.contents()).map_err(|e| GodotAddonsError::IoError {
-            context: format!("Failed to write file '{}'", dest.display()),
-            source: e,
-        })?;
-    }
+    // Extract all require addon files to addons/require/
+    extract_dir_contents(&REQUIRE_DIR, &require_addon_path)?;
 
     // Extract godotbot addon
     let godotbot_addon_path = addons.join("godotbot");
