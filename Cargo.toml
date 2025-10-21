@@ -16,3 +16,10 @@ tempfile = "3.10"
 thiserror = "2.0"
 clap = { version = "4.5", features = ["derive"] }
 clap_complete = "4.5"
+
+[dev-dependencies]
+assert_cmd = "2.0"
+predicates = "3.1"
+assert_fs = "1.1"
+httpmock = "0.8"
+serial_test = "3.0"

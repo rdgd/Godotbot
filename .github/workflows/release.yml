@@ -9,8 +9,16 @@ on:
       - 'v*'
 
 jobs:
+  # Run comprehensive CI checks before building release
+  ci-checks:
+    uses: ./.github/workflows/ci-checks.yml
+    with:
+      run-dependency-check: false  # Skip outdated check for releases
+    secrets: inherit
+
   build:
     name: Build for ${{ matrix.os }}
+    needs: ci-checks  # Only build if CI checks pass
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
