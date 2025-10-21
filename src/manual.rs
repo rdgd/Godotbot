@@ -1,27 +1,33 @@
-use std::fs;
-use std::path::Path;
-use std::io;
-use thiserror::Error;
 use clap::CommandFactory;
-use clap_complete::{generate, Shell};
+use clap_complete::{Shell, generate};
+use std::fs;
+use std::io;
+use std::path::Path;
+use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ManualError {
-    #[error("Cannot create directory '{path}': {source}. Try running with sudo: sudo bot install-completions")]
+    #[error(
+        "Cannot create directory '{path}': {source}. Try running with sudo: sudo bot install-completions"
+    )]
     CouldNotCreateDirectory {
         path: String,
         #[source]
         source: io::Error,
     },
 
-    #[error("Cannot write to '{path}': {source}. Try running with sudo: sudo bot install-completions")]
+    #[error(
+        "Cannot write to '{path}': {source}. Try running with sudo: sudo bot install-completions"
+    )]
     CouldNotWriteManPage {
         path: String,
         #[source]
         source: io::Error,
     },
 
-    #[error("Permission denied when accessing '{path}'. Try running with sudo: sudo bot install-completions")]
+    #[error(
+        "Permission denied when accessing '{path}'. Try running with sudo: sudo bot install-completions"
+    )]
     PermissionDenied { path: String },
 
     #[error("Invalid shell: {0}. Valid options: bash, zsh, fish, powershell, elvish")]
@@ -64,7 +70,7 @@ fn install_shell_completions(shell_str: Option<&str>) -> Result<(), ManualError>
         fs::create_dir_all(&comp_dir).map_err(|e| {
             if e.kind() == io::ErrorKind::PermissionDenied {
                 ManualError::PermissionDenied {
-                    path: comp_dir.clone()
+                    path: comp_dir.clone(),
                 }
             } else {
                 ManualError::CouldNotCreateDirectory {
@@ -80,7 +86,7 @@ fn install_shell_completions(shell_str: Option<&str>) -> Result<(), ManualError>
     fs::write(&comp_path, buffer).map_err(|e| {
         if e.kind() == io::ErrorKind::PermissionDenied {
             ManualError::PermissionDenied {
-                path: comp_path.clone()
+                path: comp_path.clone(),
             }
         } else {
             ManualError::CouldNotWriteManPage {
@@ -111,7 +117,7 @@ fn install_man_page() -> Result<(), ManualError> {
         fs::create_dir_all(man_dir).map_err(|e| {
             if e.kind() == io::ErrorKind::PermissionDenied {
                 ManualError::PermissionDenied {
-                    path: man_dir.to_string()
+                    path: man_dir.to_string(),
                 }
             } else {
                 ManualError::CouldNotCreateDirectory {
@@ -125,7 +131,7 @@ fn install_man_page() -> Result<(), ManualError> {
     fs::write(&man_path, MAN_PAGE).map_err(|e| {
         if e.kind() == io::ErrorKind::PermissionDenied {
             ManualError::PermissionDenied {
-                path: man_path.clone()
+                path: man_path.clone(),
             }
         } else {
             ManualError::CouldNotWriteManPage {
@@ -208,12 +214,16 @@ fn get_completion_path(shell: &Shell) -> Result<(String, String), ManualError> {
             let dir = "/usr/share/bash-completion/completions".to_string();
             Ok((dir, "bot".to_string()))
         }
-        Shell::Zsh => {
-            Ok(("/usr/local/share/zsh/site-functions".to_string(), "_bot".to_string()))
-        }
+        Shell::Zsh => Ok((
+            "/usr/local/share/zsh/site-functions".to_string(),
+            "_bot".to_string(),
+        )),
         Shell::Fish => {
             let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
-            Ok((format!("{}/.config/fish/completions", home), "bot.fish".to_string()))
+            Ok((
+                format!("{}/.config/fish/completions", home),
+                "bot.fish".to_string(),
+            ))
         }
         Shell::PowerShell => {
             // PowerShell completions typically go in the user profile
@@ -222,11 +232,17 @@ fn get_completion_path(shell: &Shell) -> Result<(String, String), ManualError> {
             } else {
                 std::env::var("HOME").unwrap_or_else(|_| "/root".to_string())
             };
-            Ok((format!("{}/Documents/PowerShell", profile_dir), "bot.ps1".to_string()))
+            Ok((
+                format!("{}/Documents/PowerShell", profile_dir),
+                "bot.ps1".to_string(),
+            ))
         }
         Shell::Elvish => {
             let home = std::env::var("HOME").unwrap_or_else(|_| "/root".to_string());
-            Ok((format!("{}/.config/elvish/completions", home), "bot.elv".to_string()))
+            Ok((
+                format!("{}/.config/elvish/completions", home),
+                "bot.elv".to_string(),
+            ))
         }
         _ => Ok(("/tmp".to_string(), "bot_completion".to_string())),
     }

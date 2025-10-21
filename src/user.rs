@@ -1,8 +1,8 @@
-use std::fs;
-use std::env;
 use crate::paths;
-use std::path::Path;
+use std::env;
+use std::fs;
 use std::io;
+use std::path::Path;
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -57,7 +57,7 @@ impl ConfigSubcommand {
         match s {
             "set" => Ok(ConfigSubcommand::Set),
             "get" => Ok(ConfigSubcommand::Get),
-            _ => Err(())
+            _ => Err(()),
         }
     }
 }
@@ -69,11 +69,10 @@ pub fn read_config() -> Result<std::collections::HashMap<String, String>, UserEr
         return Ok(std::collections::HashMap::new());
     }
 
-    let content = fs::read_to_string(&config_path)
-        .map_err(|e| UserError::CouldNotReadConfig {
-            path: config_path.clone(),
-            source: e,
-        })?;
+    let content = fs::read_to_string(&config_path).map_err(|e| UserError::CouldNotReadConfig {
+        path: config_path.clone(),
+        source: e,
+    })?;
 
     let mut config = std::collections::HashMap::new();
     for line in content.lines() {
@@ -86,7 +85,8 @@ pub fn read_config() -> Result<std::collections::HashMap<String, String>, UserEr
 
 pub fn write_config(config: &std::collections::HashMap<String, String>) -> Result<(), UserError> {
     let config_path = paths::mk_config_path()?;
-    let bot_dir = Path::new(&config_path).parent()
+    let bot_dir = Path::new(&config_path)
+        .parent()
         .ok_or_else(|| UserError::IoError {
             context: "Cannot determine parent directory for config".to_string(),
             source: io::Error::new(io::ErrorKind::NotFound, "No parent directory"),
@@ -106,11 +106,10 @@ pub fn write_config(config: &std::collections::HashMap<String, String>) -> Resul
         content.push_str(&format!("{}={}\n", key, value));
     }
 
-    fs::write(&config_path, content)
-        .map_err(|e| UserError::CouldNotWriteConfig {
-            path: config_path.clone(),
-            source: e,
-        })?;
+    fs::write(&config_path, content).map_err(|e| UserError::CouldNotWriteConfig {
+        path: config_path.clone(),
+        source: e,
+    })?;
     Ok(())
 }
 
@@ -128,7 +127,7 @@ pub fn get_github_token() -> Result<Option<String>, UserError> {
 fn mask_sensitive_value(key: &str, value: &str) -> String {
     if key == "github-token" {
         if value.len() > 8 {
-            format!("{}...{}", &value[..4], &value[value.len()-4..])
+            format!("{}...{}", &value[..4], &value[value.len() - 4..])
         } else {
             "***".to_string()
         }

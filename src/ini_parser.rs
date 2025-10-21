@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt;
 
 /// A generic parser for INI/CFG/TOML-like configuration files
 ///
@@ -40,15 +41,16 @@ impl IniFile {
             }
 
             if trimmed.starts_with('[') && trimmed.ends_with(']') {
-                current_section = trimmed[1..trimmed.len()-1].to_string();
+                current_section = trimmed[1..trimmed.len() - 1].to_string();
                 ini.ensure_section(&current_section);
-            } else if !current_section.is_empty() && trimmed.contains('=') {
-                if let Some(equals_pos) = trimmed.find('=') {
-                    let key = trimmed[..equals_pos].trim().to_string();
-                    let value = trimmed[equals_pos+1..].trim().to_string();
+            } else if !current_section.is_empty()
+                && trimmed.contains('=')
+                && let Some(equals_pos) = trimmed.find('=')
+            {
+                let key = trimmed[..equals_pos].trim().to_string();
+                let value = trimmed[equals_pos + 1..].trim().to_string();
 
-                    ini.set_value(&current_section, &key, &value);
-                }
+                ini.set_value(&current_section, &key, &value);
             }
         }
 
@@ -89,24 +91,22 @@ impl IniFile {
     pub fn get_section(&self, section: &str) -> Option<&Section> {
         self.sections.get(section)
     }
+}
 
-    /// Serialize back to INI format
-    pub fn to_string(&self) -> String {
-        let mut result = String::new();
-
+impl fmt::Display for IniFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for section_name in &self.section_order {
-            result.push_str(&format!("[{}]\n", section_name));
+            writeln!(f, "[{}]", section_name)?;
 
             if let Some(section) = self.sections.get(section_name) {
                 for (key, value) in section.iter_ordered() {
-                    result.push_str(&format!("{}={}\n", key, value));
+                    writeln!(f, "{}={}", key, value)?;
                 }
             }
 
-            result.push('\n');
+            writeln!(f)?;
         }
-
-        result
+        Ok(())
     }
 }
 
@@ -143,9 +143,9 @@ impl Section {
 
     /// Iterate over entries in insertion order
     pub fn iter_ordered(&self) -> impl Iterator<Item = (&String, &String)> {
-        self.entry_order.iter().filter_map(move |key| {
-            self.entries.get(key).map(|value| (key, value))
-        })
+        self.entry_order
+            .iter()
+            .filter_map(move |key| self.entries.get(key).map(|value| (key, value)))
     }
 }
 
@@ -155,10 +155,11 @@ pub fn strip_quotes(value: &str) -> &str {
 }
 
 /// Helper function to ensure a value is quoted
+#[allow(dead_code)]
 pub fn ensure_quoted(value: &str) -> String {
-    if value.starts_with('"') && value.ends_with('"') {
-        value.to_string()
-    } else if value.starts_with('\'') && value.ends_with('\'') {
+    if (value.starts_with('"') && value.ends_with('"'))
+        || (value.starts_with('\'') && value.ends_with('\''))
+    {
         value.to_string()
     } else {
         format!("\"{}\"", value)
@@ -181,9 +182,18 @@ key3 = value3
 "#;
         let ini = IniFile::parse(content);
 
-        assert_eq!(ini.get_value("section1", "key1"), Some(&"value1".to_string()));
-        assert_eq!(ini.get_value("section1", "key2"), Some(&"\"value2\"".to_string()));
-        assert_eq!(ini.get_value("section2", "key3"), Some(&"value3".to_string()));
+        assert_eq!(
+            ini.get_value("section1", "key1"),
+            Some(&"value1".to_string())
+        );
+        assert_eq!(
+            ini.get_value("section1", "key2"),
+            Some(&"\"value2\"".to_string())
+        );
+        assert_eq!(
+            ini.get_value("section2", "key3"),
+            Some(&"value3".to_string())
+        );
     }
 
     #[test]

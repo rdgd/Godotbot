@@ -1,4 +1,4 @@
-use include_dir::{include_dir, Dir};
+use include_dir::{Dir, include_dir};
 use std::fs;
 use std::path::Path;
 use thiserror::Error;
@@ -24,7 +24,10 @@ pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
     // Extract require addon (plugin files + require.gd)
     let require_addon_path = addons.join("require");
     fs::create_dir_all(&require_addon_path).map_err(|e| GodotAddonsError::IoError {
-        context: format!("Failed to create directory '{}'", require_addon_path.display()),
+        context: format!(
+            "Failed to create directory '{}'",
+            require_addon_path.display()
+        ),
         source: e,
     })?;
 
@@ -34,7 +37,10 @@ pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
     // Extract godotbot addon
     let godotbot_addon_path = addons.join("godotbot");
     fs::create_dir_all(&godotbot_addon_path).map_err(|e| GodotAddonsError::IoError {
-        context: format!("Failed to create directory '{}'", godotbot_addon_path.display()),
+        context: format!(
+            "Failed to create directory '{}'",
+            godotbot_addon_path.display()
+        ),
         source: e,
     })?;
 

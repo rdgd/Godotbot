@@ -1,7 +1,7 @@
-use crate::manual;
-use crate::user;
 use crate::botfile;
+use crate::manual;
 use crate::upgrade;
+use crate::user;
 use clap::{Parser, Subcommand};
 use thiserror::Error;
 
@@ -113,22 +113,22 @@ impl Commands {
             Commands::Init { name } => {
                 let args = name.as_ref().map(|n| vec![n.clone()]).unwrap_or_default();
                 botfile::init(args)?
-            },
+            }
             Commands::Config { action, key, value } => {
                 let mut args = vec![action.clone(), key.clone()];
                 if let Some(v) = value {
                     args.push(v.clone());
                 }
                 user::configure(args)?
-            },
+            }
             Commands::Add { package, version } => {
                 botfile::add(vec![package.clone(), version.clone()])?
-            },
+            }
             Commands::Install => botfile::install(vec![])?,
             Commands::Clean => user::clean()?,
             Commands::InstallCompletions { shell } => {
                 manual::install_completions(shell.as_deref())?
-            },
+            }
             Commands::List => botfile::list()?,
             Commands::Remove { package, keep } => {
                 let mut args = vec![package.clone()];
@@ -136,7 +136,7 @@ impl Commands {
                     args.push("--keep".to_string());
                 }
                 botfile::remove(args)?
-            },
+            }
             Commands::Verify => botfile::verify()?,
             Commands::Outdated => botfile::outdated()?,
             Commands::Update { packages } => botfile::update(packages.clone())?,
@@ -147,7 +147,8 @@ impl Commands {
 }
 
 pub fn print_banner() {
-    println!(r#"
+    println!(
+        r#"
  ________  ________  ________  ________  ________  ________  _________   
 |\   ____\|\   __  \|\   ___ \|\   __  \|\   __  \|\   __  \|\___   ___\ 
 \ \  \___|\ \  \|\  \ \  \_|\ \ \  \|\  \ \  \|\ /\ \  \|\  \|___ \  \_| 
@@ -155,12 +156,11 @@ pub fn print_banner() {
   \ \  \|\  \ \  \\\  \ \  \_\\ \ \  \\\  \ \  \|\  \ \  \\\  \   \ \  \ 
    \ \_______\ \_______\ \_______\ \_______\ \_______\ \_______\   \ \__\
     \|_______|\|_______|\|_______|\|_______|\|_______|\|_______|    \|__|
-                                                                                                                     "#);
+                                                                                                                     "#
+    );
 }
 
 pub fn fail<E: std::fmt::Display>(e: E) {
     crate::logger::error(&format!("{}", e));
     eprintln!("\nRun 'bot --help' for usage information.");
 }
-
-

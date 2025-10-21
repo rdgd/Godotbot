@@ -17,10 +17,14 @@ pub struct Release {
 /// Returns the most recent release marked as non-prerelease.
 /// Uses GITHUB_TOKEN if available for authentication.
 pub fn fetch_latest_release(author: &str, name: &str) -> io::Result<Release> {
-    let url = format!("https://api.github.com/repos/{}/{}/releases/latest", author, name);
+    let url = format!(
+        "https://api.github.com/repos/{}/{}/releases/latest",
+        author, name
+    );
 
     let client = reqwest::blocking::Client::new();
-    let mut req = client.get(&url)
+    let mut req = client
+        .get(&url)
         .header("User-Agent", "godotbot")
         .header("Accept", "application/vnd.github+json");
 
@@ -28,13 +32,12 @@ pub fn fetch_latest_release(author: &str, name: &str) -> io::Result<Release> {
         req = req.header("Authorization", format!("Bearer {}", token));
     }
 
-    let resp = req.send()
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+    let resp = req.send().map_err(|e| io::Error::other(e.to_string()))?;
 
     if !resp.status().is_success() {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
-            format!("HTTP {}", resp.status())
+            format!("HTTP {}", resp.status()),
         ));
     }
 
