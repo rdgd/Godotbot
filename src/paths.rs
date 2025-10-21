@@ -4,7 +4,9 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum PathError {
-    #[error("Home directory not found. Please set HOME (Unix/macOS) or USERPROFILE (Windows) environment variable")]
+    #[error(
+        "Home directory not found. Please set HOME (Unix/macOS) or USERPROFILE (Windows) environment variable"
+    )]
     HomeNotSet,
 
     #[error("Failed to get current directory: {0}")]
@@ -56,11 +58,13 @@ pub fn get_current_dir_name() -> Result<String, PathError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serial_test::serial;
     use std::env;
 
     // ===== get_home_dir() =====
 
     #[test]
+    #[serial]
     fn test_get_home_dir_with_home_set() {
         unsafe {
             env::set_var("HOME", "/home/testuser");
@@ -74,6 +78,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_get_home_dir_with_userprofile_set() {
         unsafe {
             env::remove_var("HOME");
@@ -88,6 +93,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_get_home_dir_prefers_home() {
         unsafe {
             env::set_var("HOME", "/home/testuser");
@@ -105,6 +111,7 @@ mod tests {
     // ===== mk_cache_path() =====
 
     #[test]
+    #[serial]
     fn test_mk_cache_path_unix() {
         unsafe {
             env::set_var("HOME", "/home/testuser");
@@ -118,6 +125,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_mk_cache_path_windows() {
         unsafe {
             env::remove_var("HOME");
@@ -134,6 +142,7 @@ mod tests {
     // ===== mk_config_path() =====
 
     #[test]
+    #[serial]
     fn test_mk_config_path_unix() {
         unsafe {
             env::set_var("HOME", "/home/testuser");
@@ -147,6 +156,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_mk_config_path_windows() {
         unsafe {
             env::remove_var("HOME");
@@ -163,6 +173,7 @@ mod tests {
     // ===== mk_bot_dir() =====
 
     #[test]
+    #[serial]
     fn test_mk_bot_dir_unix() {
         unsafe {
             env::set_var("HOME", "/home/testuser");
@@ -176,6 +187,7 @@ mod tests {
     }
 
     #[test]
+    #[serial]
     fn test_mk_bot_dir_windows() {
         unsafe {
             env::remove_var("HOME");

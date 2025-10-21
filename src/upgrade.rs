@@ -1,11 +1,11 @@
+use crate::github;
+use crate::paths;
+use crate::user;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
-use crate::github;
-use crate::user;
-use crate::paths;
 use thiserror::Error;
 
 const REPO_AUTHOR: &str = "rdgd";
@@ -44,7 +44,10 @@ pub fn check_for_updates(silent: bool) -> Result<Option<String>, UpdateError> {
         Ok(Some(latest.tag_name))
     } else {
         if !silent {
-            crate::logger::success(&format!("Already running the latest version ({})", CURRENT_VERSION));
+            crate::logger::success(&format!(
+                "Already running the latest version ({})",
+                CURRENT_VERSION
+            ));
         }
         Ok(None)
     }
@@ -95,7 +98,8 @@ fn download_binary(version: &str, binary_name: &str) -> Result<Vec<u8>, UpdateEr
         request = request.header("Authorization", format!("Bearer {}", token));
     }
 
-    let response = request.send()
+    let response = request
+        .send()
         .map_err(|e| UpdateError::DownloadFailed(e.to_string()))?;
 
     if !response.status().is_success() {
@@ -106,7 +110,8 @@ fn download_binary(version: &str, binary_name: &str) -> Result<Vec<u8>, UpdateEr
         )));
     }
 
-    response.bytes()
+    response
+        .bytes()
         .map(|b| b.to_vec())
         .map_err(|e| UpdateError::DownloadFailed(e.to_string()))
 }
@@ -138,14 +143,14 @@ fn install_binary(binary_data: Vec<u8>) -> Result<(), UpdateError> {
             fs::remove_file(&backup_path).ok();
         }
 
-        fs::rename(&current_exe, &backup_path)
-            .map_err(|e| UpdateError::InstallFailed(format!("Cannot backup current binary: {}", e)))?;
+        fs::rename(&current_exe, &backup_path).map_err(|e| {
+            UpdateError::InstallFailed(format!("Cannot backup current binary: {}", e))
+        })?;
 
-        fs::copy(temp_file.path(), &current_exe)
-            .map_err(|e| {
-                fs::rename(&backup_path, &current_exe).ok();
-                UpdateError::InstallFailed(format!("Cannot install new binary: {}", e))
-            })?;
+        fs::copy(temp_file.path(), &current_exe).map_err(|e| {
+            fs::rename(&backup_path, &current_exe).ok();
+            UpdateError::InstallFailed(format!("Cannot install new binary: {}", e))
+        })?;
 
         crate::logger::success("Update installed successfully!");
         crate::logger::info("Restart the bot for changes to take effect");
@@ -166,14 +171,14 @@ fn install_binary(binary_data: Vec<u8>) -> Result<(), UpdateError> {
             fs::remove_file(&backup_path).ok();
         }
 
-        fs::rename(&current_exe, &backup_path)
-            .map_err(|e| UpdateError::InstallFailed(format!("Cannot backup current binary: {}", e)))?;
+        fs::rename(&current_exe, &backup_path).map_err(|e| {
+            UpdateError::InstallFailed(format!("Cannot backup current binary: {}", e))
+        })?;
 
-        fs::copy(temp_file.path(), &current_exe)
-            .map_err(|e| {
-                fs::rename(&backup_path, &current_exe).ok();
-                UpdateError::InstallFailed(format!("Cannot install new binary: {}", e))
-            })?;
+        fs::copy(temp_file.path(), &current_exe).map_err(|e| {
+            fs::rename(&backup_path, &current_exe).ok();
+            UpdateError::InstallFailed(format!("Cannot install new binary: {}", e))
+        })?;
 
         crate::logger::success("Update installed successfully!");
         crate::logger::info("Restart the bot for changes to take effect");
@@ -190,15 +195,12 @@ pub fn perform_update(interactive: bool) -> Result<(), UpdateError> {
         None => return Err(UpdateError::AlreadyUpToDate),
     };
 
-    if interactive {
-        if !prompt_user(&format!("Update to {}?", new_version), true) {
-            crate::logger::info("Update cancelled");
-            return Ok(());
-        }
+    if interactive && !prompt_user(&format!("Update to {}?", new_version), true) {
+        crate::logger::info("Update cancelled");
+        return Ok(());
     }
 
-    let binary_name = get_platform_binary_name()
-        .ok_or(UpdateError::NoBinaryForPlatform)?;
+    let binary_name = get_platform_binary_name().ok_or(UpdateError::NoBinaryForPlatform)?;
 
     crate::logger::info(&format!("Downloading {} {}...", REPO_NAME, new_version));
     let binary_data = download_binary(&new_version, binary_name)?;
@@ -216,8 +218,7 @@ fn get_last_check_timestamp() -> Option<u64> {
 }
 
 fn save_check_timestamp() -> io::Result<()> {
-    let timestamp_path = get_timestamp_path()
-        .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+    let timestamp_path = get_timestamp_path().map_err(|e| io::Error::other(e.to_string()))?;
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -228,8 +229,7 @@ fn save_check_timestamp() -> io::Result<()> {
 }
 
 fn get_timestamp_path() -> Result<PathBuf, String> {
-    let bot_dir = paths::mk_bot_dir()
-        .map_err(|e| format!("Cannot locate bot directory: {}", e))?;
+    let bot_dir = paths::mk_bot_dir().map_err(|e| format!("Cannot locate bot directory: {}", e))?;
     Ok(PathBuf::from(bot_dir).join("last_upgrade_check"))
 }
 

@@ -1,17 +1,17 @@
 use clap::Parser;
 
 mod botfile;
-mod paths;
-mod package;
-mod user;
-mod manual;
 mod cli;
+mod github;
 mod godot_addons;
 mod godot_project;
-mod logger;
-mod github;
-mod upgrade;
 mod ini_parser;
+mod logger;
+mod manual;
+mod package;
+mod paths;
+mod upgrade;
+mod user;
 
 fn main() {
     cli::print_banner();

@@ -1,18 +1,16 @@
-use flate2::read::GzDecoder;
 use crate::paths;
 use crate::user;
-use std::fs;
-use tar::Archive;
-use std::path::{Path, PathBuf};
-use std::io::{Write, self, Read};
+use flate2::read::GzDecoder;
 use indicatif::{ProgressBar, ProgressStyle};
+use std::fs;
+use std::io::{self, Read, Write};
+use std::path::{Path, PathBuf};
+use tar::Archive;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PackageSource {
     GitHub,
-    Local {
-        path: String,
-    },
+    Local { path: String },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -25,13 +23,17 @@ pub struct Package {
 
 impl Package {
     pub fn from_str(s: &str) -> Result<Self, String> {
-        let (left, rest) = s.trim()
+        let (left, rest) = s
+            .trim()
             .split_once('=')
             .ok_or_else(|| format!("Invalid package format '{}': missing '='", s))?;
 
         let ver_part = rest.trim();
         if !ver_part.starts_with('"') || !ver_part.ends_with('"') {
-            return Err(format!("Invalid version format '{}': must be quoted", ver_part));
+            return Err(format!(
+                "Invalid version format '{}': must be quoted",
+                ver_part
+            ));
         }
         let version = &ver_part[1..ver_part.len() - 1];
 
@@ -52,7 +54,8 @@ impl Package {
                 },
             })
         } else {
-            let (author, name) = left.trim()
+            let (author, name) = left
+                .trim()
                 .split_once('/')
                 .ok_or_else(|| format!("Invalid package format '{}': missing '/'", left))?;
 
@@ -68,13 +71,19 @@ impl Package {
         }
     }
 
-    pub fn mk_url (&self) -> String {
-        format!("https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz", self.author, self.name, self.version)
+    pub fn mk_url(&self) -> String {
+        format!(
+            "https://github.com/{0}/{1}/archive/refs/tags/{2}.tar.gz",
+            self.author, self.name, self.version
+        )
     }
 
     fn mk_filename(&self) -> Result<String, crate::paths::PathError> {
         let cache_path = paths::mk_cache_path()?;
-        Ok(format!("{}/{}-{}-{}.tar.gz", cache_path, self.author, self.name, self.version))
+        Ok(format!(
+            "{}/{}-{}-{}.tar.gz",
+            cache_path, self.author, self.name, self.version
+        ))
     }
 
     fn mk_dirname(&self) -> Result<String, crate::paths::PathError> {
@@ -101,15 +110,14 @@ impl Package {
             Ok(Some(token)) => {
                 request = request.header("Authorization", format!("Bearer {}", token));
             }
-            Ok(None) => {},
+            Ok(None) => {}
             Err(e) => crate::logger::warning(&format!("Failed to read GitHub token: {}", e)),
         }
 
-        let response = request.send()
-            .map_err(|e| {
-                crate::logger::error(&format!("Network error: {}", e));
-                io::Error::new(io::ErrorKind::Other, "Failed to download")
-            })?;
+        let response = request.send().map_err(|e| {
+            crate::logger::error(&format!("Network error: {}", e));
+            io::Error::other("Failed to download")
+        })?;
 
         response.error_for_status().map_err(|e| {
             crate::logger::error(&format!("HTTP error: {}", e));
@@ -119,7 +127,11 @@ impl Package {
         })
     }
 
-    fn stream_to_file(&self, mut response: reqwest::blocking::Response, filename: &str) -> io::Result<()> {
+    fn stream_to_file(
+        &self,
+        mut response: reqwest::blocking::Response,
+        filename: &str,
+    ) -> io::Result<()> {
         let pb = Self::create_progress_bar(response.content_length().unwrap_or(0));
 
         let mut file = fs::File::create(filename)?;
@@ -148,8 +160,8 @@ impl Package {
             Ok(Some(token)) => {
                 request = request.header("Authorization", format!("Bearer {}", token));
             }
-            Ok(None) => {},
-            Err(_) => {},
+            Ok(None) => {}
+            Err(_) => {}
         }
 
         match request.send() {
@@ -160,16 +172,23 @@ impl Package {
 
     pub fn download(&self) -> io::Result<()> {
         match &self.source {
-            PackageSource::GitHub { .. } => {
-                let filename = self.mk_filename()
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            PackageSource::GitHub => {
+                let filename = self
+                    .mk_filename()
+                    .map_err(|e| io::Error::other(e.to_string()))?;
 
                 if Path::new(&filename).exists() {
-                    crate::logger::success(&format!("Cache hit - {}-{}-{}", self.author, self.name, self.version));
+                    crate::logger::success(&format!(
+                        "Cache hit - {}-{}-{}",
+                        self.author, self.name, self.version
+                    ));
                     return Ok(());
                 }
 
-                crate::logger::downloading(&format!("Downloading {}/{} {}...", self.author, self.name, self.version));
+                crate::logger::downloading(&format!(
+                    "Downloading {}/{} {}...",
+                    self.author, self.name, self.version
+                ));
 
                 let response = self.send_request()?;
                 self.stream_to_file(response, &filename)?;
@@ -206,15 +225,17 @@ impl Package {
 
     pub fn extract(&self) -> io::Result<()> {
         match &self.source {
-            PackageSource::GitHub { .. } => {
-                let filename = self.mk_filename()
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+            PackageSource::GitHub => {
+                let filename = self
+                    .mk_filename()
+                    .map_err(|e| io::Error::other(e.to_string()))?;
                 let file = fs::File::open(&filename)?;
                 let tar_gz = GzDecoder::new(file);
                 let mut archive = Archive::new(tar_gz);
 
-                let dirname = self.mk_dirname()
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+                let dirname = self
+                    .mk_dirname()
+                    .map_err(|e| io::Error::other(e.to_string()))?;
                 let dest = PathBuf::from(dirname);
 
                 // Directory flattening during extraction
@@ -236,7 +257,7 @@ impl Package {
                         }
                     }
 
-                    entry.unpack(&dest.join(stripped))?;
+                    entry.unpack(dest.join(stripped))?;
                 }
 
                 Ok(())
@@ -246,15 +267,20 @@ impl Package {
                 if !src.exists() {
                     return Err(io::Error::new(
                         io::ErrorKind::NotFound,
-                        format!("Local path '{}' does not exist", path)
+                        format!("Local path '{}' does not exist", path),
                     ));
                 }
 
-                let dirname = self.mk_dirname()
-                    .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+                let dirname = self
+                    .mk_dirname()
+                    .map_err(|e| io::Error::other(e.to_string()))?;
                 let dest = PathBuf::from(dirname);
 
-                crate::logger::verbose(&format!("Copying from {} to {}", src.display(), dest.display()));
+                crate::logger::verbose(&format!(
+                    "Copying from {} to {}",
+                    src.display(),
+                    dest.display()
+                ));
                 Self::copy_dir_recursive(src, &dest)?;
 
                 Ok(())
@@ -263,8 +289,9 @@ impl Package {
     }
 
     fn botfile_path(&self) -> Result<PathBuf, io::Error> {
-        let dirname = self.mk_dirname()
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+        let dirname = self
+            .mk_dirname()
+            .map_err(|e| io::Error::other(e.to_string()))?;
         Ok(PathBuf::from(dirname).join("Botfile"))
     }
 
@@ -275,7 +302,9 @@ impl Package {
             return Ok(vec![]);
         }
 
-        Ok(Self::parse_dependencies_from_content(&fs::read_to_string(&path)?))
+        Ok(Self::parse_dependencies_from_content(&fs::read_to_string(
+            &path,
+        )?))
     }
 
     pub fn parse_dependencies_from_content(content: &str) -> Vec<Package> {
@@ -293,14 +322,15 @@ impl Package {
             } else if !l.is_empty() {
                 match Package::from_str(l) {
                     Ok(pkg) => packages.push(pkg),
-                    Err(e) => crate::logger::warning(&format!("Skipping invalid dependency: {}", e)),
+                    Err(e) => {
+                        crate::logger::warning(&format!("Skipping invalid dependency: {}", e))
+                    }
                 }
             }
         }
 
         packages
     }
-
 }
 
 #[cfg(test)]
@@ -600,8 +630,12 @@ another/valid = "v2.0.0"
 
     #[test]
     fn test_package_source_equality() {
-        let local1 = PackageSource::Local { path: "../addon".to_string() };
-        let local2 = PackageSource::Local { path: "../addon".to_string() };
+        let local1 = PackageSource::Local {
+            path: "../addon".to_string(),
+        };
+        let local2 = PackageSource::Local {
+            path: "../addon".to_string(),
+        };
         assert_eq!(local1, local2);
 
         assert_eq!(PackageSource::GitHub, PackageSource::GitHub);
