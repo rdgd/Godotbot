@@ -333,7 +333,3 @@ Flags must appear before the command name.
 
 ## Do commit
 - `Botfile`
-
-## Contributing
-
-Want to help out? Check out the [contributing guide](docs/CONTRIBUTING.md) for development setup and workflow.
