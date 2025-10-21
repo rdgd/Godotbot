@@ -1,6 +1,7 @@
 # Godotbot
 
 [![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions)
+
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
 Do you wish you could simply `require('some-library')` in GDScript? Well now you can. It's your friendly helper robot for managing Godot projects - it's Godotbot!
