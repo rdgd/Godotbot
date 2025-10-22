@@ -3,9 +3,8 @@ use std::fs;
 use std::path::Path;
 use thiserror::Error;
 
-// Embed the godot submodule directories at compile time
-static REQUIRE_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot/require");
-static GODOTBOT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot/bot-editor-plugin");
+// Embed the unified godot plugin directory at compile time
+static GODOTBOT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot");
 
 #[derive(Debug, Error)]
 pub enum GodotAddonsError {
@@ -17,24 +16,11 @@ pub enum GodotAddonsError {
     },
 }
 
-/// Extract the embedded Godot addons to the specified addons directory
+/// Extract the embedded Godot addon to the specified addons directory
 pub fn extract_addons(addons_path: &str) -> Result<(), GodotAddonsError> {
     let addons = Path::new(addons_path);
 
-    // Extract require addon (plugin files + require.gd)
-    let require_addon_path = addons.join("require");
-    fs::create_dir_all(&require_addon_path).map_err(|e| GodotAddonsError::IoError {
-        context: format!(
-            "Failed to create directory '{}'",
-            require_addon_path.display()
-        ),
-        source: e,
-    })?;
-
-    // Extract all require addon files to addons/require/
-    extract_dir_contents(&REQUIRE_DIR, &require_addon_path)?;
-
-    // Extract godotbot addon
+    // Extract unified godotbot addon (includes Bot.file() API + editor UI)
     let godotbot_addon_path = addons.join("godotbot");
     fs::create_dir_all(&godotbot_addon_path).map_err(|e| GodotAddonsError::IoError {
         context: format!(

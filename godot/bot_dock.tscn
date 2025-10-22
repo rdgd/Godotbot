@@ -1,0 +1,457 @@
+[gd_scene load_steps=10 format=3 uid="uid://dgmhgoa6fb3j6"]
+
+[ext_resource type="Script" path="res://addons/godotbot/bot_dock.gd" id="1_0x1y2"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_botfile"]
+bg_color = Color(0.15, 0.15, 0.18, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.25, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_nobotfile"]
+bg_color = Color(0.15, 0.15, 0.18, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.25, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_actions"]
+bg_color = Color(0.15, 0.15, 0.18, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.25, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_config"]
+bg_color = Color(0.15, 0.15, 0.18, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.25, 0.25, 0.28, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button"]
+bg_color = Color(0.26, 0.59, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
+bg_color = Color(0.3, 0.65, 1, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_pressed"]
+bg_color = Color(0.22, 0.52, 0.9, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lineedit"]
+bg_color = Color(0.94, 0.94, 0.94, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.5, 0.5, 0.5, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+content_margin_left = 6.0
+content_margin_top = 4.0
+content_margin_right = 6.0
+content_margin_bottom = 4.0
+
+[node name="BotDock" type="VBoxContainer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+custom_minimum_size = Vector2(0, 200)
+script = ExtResource("1_0x1y2")
+
+[node name="MainScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+size_flags_vertical = 3
+
+[node name="StatusContainer" type="VBoxContainer" parent="MainScroll"]
+layout_mode = 1
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="BotfileLabel" type="Label" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+text = "Botfile"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+
+[node name="NoBotfilePanel" type="PanelContainer" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_nobotfile")
+
+[node name="NoBotfileContainer" type="VBoxContainer" parent="MainScroll/StatusContainer/NoBotfilePanel"]
+layout_mode = 1
+theme_override_constants/separation = 12
+
+[node name="MessageLabel" type="Label" parent="MainScroll/StatusContainer/NoBotfilePanel/NoBotfileContainer"]
+layout_mode = 1
+text = "No Botfile found in this project"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 14
+
+[node name="DescriptionLabel" type="Label" parent="MainScroll/StatusContainer/NoBotfilePanel/NoBotfileContainer"]
+layout_mode = 1
+text = "Initialize a Botfile to manage Godot addon dependencies for this project"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="InitButtonContainer" type="CenterContainer" parent="MainScroll/StatusContainer/NoBotfilePanel/NoBotfileContainer"]
+layout_mode = 1
+
+[node name="InitBotfileBtn" type="Button" parent="MainScroll/StatusContainer/NoBotfilePanel/NoBotfileContainer/InitButtonContainer"]
+layout_mode = 1
+text = "Initialize Botfile"
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="BotfilePanel" type="PanelContainer" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_botfile")
+
+[node name="BotfileContainer" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="PackageSection" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer"]
+layout_mode = 1
+theme_override_constants/separation = 6
+
+[node name="PackageLabel" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection"]
+layout_mode = 1
+text = "Package"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+
+[node name="NameContainer" type="HBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/NameContainer"]
+layout_mode = 1
+text = "name:"
+custom_minimum_size = Vector2(80, 0)
+
+[node name="NameEdit" type="LineEdit" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/NameContainer"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "my-project"
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="VersionContainer" type="HBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="VersionLabel" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/VersionContainer"]
+layout_mode = 1
+text = "version:"
+custom_minimum_size = Vector2(80, 0)
+
+[node name="VersionEdit" type="LineEdit" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/VersionContainer"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "0.1.0"
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="EntrypointContainer" type="HBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="EntrypointLabel" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/EntrypointContainer"]
+layout_mode = 1
+text = "entrypoint:"
+custom_minimum_size = Vector2(80, 0)
+
+[node name="EntrypointEdit" type="LineEdit" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/EntrypointContainer"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "plugin.gd"
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="PathsSection" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection"]
+layout_mode = 1
+theme_override_constants/separation = 6
+
+[node name="AddPathContainer" type="HBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="PathsLabel" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/AddPathContainer"]
+layout_mode = 1
+text = "paths:"
+custom_minimum_size = Vector2(80, 0)
+
+[node name="PathEdit" type="LineEdit" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/AddPathContainer"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "src/module.gd"
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="AddPathBtn" type="Button" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/AddPathContainer"]
+layout_mode = 1
+text = "+"
+tooltip_text = "Add path"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="PathsScroll" type="ScrollContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection"]
+layout_mode = 1
+custom_minimum_size = Vector2(0, 60)
+
+[node name="PathsList" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/PathsScroll"]
+layout_mode = 1
+size_flags_horizontal = 3
+
+[node name="Separator1" type="HSeparator" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="DepsSection" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer"]
+layout_mode = 1
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="DepsHeader" type="Label" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection"]
+layout_mode = 1
+text = "Dependencies"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+
+[node name="AddDepContainer" type="HBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="DepNameEdit" type="LineEdit" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection/AddDepContainer"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "author/repo v1.0.0"
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="AddDepBtn" type="Button" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection/AddDepContainer"]
+layout_mode = 1
+text = "+"
+tooltip_text = "Add dependency"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="DepsScroll" type="ScrollContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection"]
+layout_mode = 1
+size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 40)
+
+[node name="DepsList" type="VBoxContainer" parent="MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection/DepsScroll"]
+layout_mode = 1
+size_flags_horizontal = 3
+
+[node name="StatusRow" type="HBoxContainer" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="MainScroll/StatusContainer/StatusRow"]
+layout_mode = 1
+text = ""
+
+[node name="SaveIndicator" type="Label" parent="MainScroll/StatusContainer/StatusRow"]
+layout_mode = 1
+text = ""
+modulate = Color(0.4, 1, 0.4, 1)
+
+[node name="Spacer1" type="Control" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+custom_minimum_size = Vector2(0, 12)
+
+[node name="ActionsLabel" type="Label" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+text = "Actions"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+
+[node name="ActionsPanel" type="PanelContainer" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_actions")
+
+[node name="ActionsContainer" type="VBoxContainer" parent="MainScroll/StatusContainer/ActionsPanel"]
+layout_mode = 1
+
+[node name="QuickActionsGrid" type="GridContainer" parent="MainScroll/StatusContainer/ActionsPanel/ActionsContainer"]
+layout_mode = 1
+columns = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="InstallBtn" type="Button" parent="MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid"]
+layout_mode = 1
+text = "Install"
+tooltip_text = "Install Dependencies"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="SaveBtn" type="Button" parent="MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid"]
+layout_mode = 1
+text = "Save"
+tooltip_text = "Save Botfile"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="RefreshBtn" type="Button" parent="MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid"]
+layout_mode = 1
+text = "Refresh"
+tooltip_text = "Refresh Botfile"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="CleanBtn" type="Button" parent="MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid"]
+layout_mode = 1
+text = "Clean"
+tooltip_text = "Clean Cache"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="Spacer2" type="Control" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+custom_minimum_size = Vector2(0, 12)
+
+[node name="ConfigLabel" type="Label" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+text = "Config"
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.8, 0.9, 1, 1)
+
+[node name="ConfigPanel" type="PanelContainer" parent="MainScroll/StatusContainer"]
+layout_mode = 1
+theme_override_styles/panel = SubResource("StyleBoxFlat_config")
+
+[node name="ConfigContainer" type="VBoxContainer" parent="MainScroll/StatusContainer/ConfigPanel"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="GitHubTokenContainer" type="VBoxContainer" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer"]
+layout_mode = 1
+theme_override_constants/separation = 6
+
+[node name="GitHubTokenLabel" type="Label" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer"]
+layout_mode = 1
+text = "GitHub Token"
+
+[node name="TokenRow" type="HBoxContainer" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer"]
+layout_mode = 1
+theme_override_constants/separation = 8
+
+[node name="TokenEdit" type="LineEdit" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenRow"]
+layout_mode = 1
+size_flags_horizontal = 3
+placeholder_text = "ghp_xxxxxxxxxxxx"
+secret = true
+theme_override_styles/normal = SubResource("StyleBoxFlat_lineedit")
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_colors/font_placeholder_color = Color(0.5, 0.5, 0.5, 1)
+
+[node name="SetTokenBtn" type="Button" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenRow"]
+layout_mode = 1
+text = "Set"
+tooltip_text = "Set GitHub Token"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="ClearTokenBtn" type="Button" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenRow"]
+layout_mode = 1
+text = "Clear"
+tooltip_text = "Clear GitHub Token"
+theme_override_styles/normal = SubResource("StyleBoxFlat_button")
+theme_override_styles/hover = SubResource("StyleBoxFlat_button_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_button_pressed")
+mouse_default_cursor_shape = 2
+
+[node name="TokenStatusLabel" type="Label" parent="MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer"]
+layout_mode = 1
+text = ""
+modulate = Color(0.7, 0.7, 0.7, 1)

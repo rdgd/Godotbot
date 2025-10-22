@@ -233,10 +233,9 @@ pub fn init(args: Vec<String>) -> Result<(), BotfileError> {
 
     ensure_addons_directory()?;
 
-    crate::logger::info("Installing Godot editor plugins...");
+    crate::logger::info("Installing Godot editor plugin...");
     crate::godot_addons::extract_addons(&paths::mk_addons_path()?)?;
-    crate::logger::success("Installed require addon");
-    crate::logger::success("Installed godotbot addon");
+    crate::logger::success("Installed godotbot addon (Bot.file() API + editor UI)");
 
     crate::logger::info("Configuring project.godot...");
     crate::godot_project::ensure_project_godot(&project_name)?;
