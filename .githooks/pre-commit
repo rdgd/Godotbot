@@ -107,7 +107,7 @@ if echo "$staged" | grep -q "^Cargo.toml$"; then
                         else prev_was_content=0
                     }
                 }
-                END { if (!found) exit 1 }
+                END { if (found == 0) exit 1 }
             ' CHANGELOG.md 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba;}')
 
             if [ $? -eq 0 ] && [ -n "$CHANGELOG" ]; then
