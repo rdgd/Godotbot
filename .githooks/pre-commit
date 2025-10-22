@@ -10,48 +10,64 @@ status() {
     echo -e "${2}${1}${NC}"
 }
 
-if ! command -v cargo &> /dev/null; then
-    status "Cargo not found" "$RED"
-    exit 1
-fi
-
-status "Checking formatting..." "$YELLOW"
-
-# Get list of staged Rust files
+# Get list of staged files
 staged_rust_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.rs$' || true)
-
-# Run cargo fmt to format the code
-cargo fmt --all
-
-# If any staged files were modified by formatting, add them back to staging
-if [ -n "$staged_rust_files" ]; then
-    for file in $staged_rust_files; do
-        if [ -f "$file" ] && git diff --name-only | grep -q "^$file$"; then
-            status "Auto-staging formatted file: $file" "$YELLOW"
-            git add "$file"
-        fi
-    done
-fi
-
-# Verify formatting is now correct
-if ! cargo fmt --all -- --check; then
-    status "Formatting check failed unexpectedly" "$RED"
-    exit 1
-fi
-
-status "Running clippy..." "$YELLOW"
-if ! cargo clippy --all-targets --all-features -- -D warnings; then
-    status "Fix clippy warnings" "$RED"
-    exit 1
-fi
-
-status "Running tests..." "$YELLOW"
-if ! cargo test --all-features; then
-    status "Tests failed" "$RED"
-    exit 1
-fi
-
+staged_cargo_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^Cargo\.(toml|lock)$' || true)
 staged=$(git diff --cached --name-only | grep -E '\.(rs|toml)$' || true)
+
+# Check if any code-related files are staged
+has_code_changes=false
+if [ -n "$staged_rust_files" ] || [ -n "$staged_cargo_files" ]; then
+    has_code_changes=true
+fi
+
+# Only run cargo checks if code files are changed
+if [ "$has_code_changes" = true ]; then
+    if ! command -v cargo &> /dev/null; then
+        status "Cargo not found" "$RED"
+        exit 1
+    fi
+
+    status "Checking formatting..." "$YELLOW"
+
+    # Run cargo fmt to format the code
+    cargo fmt --all
+
+    # If any staged files were modified by formatting, add them back to staging
+    if [ -n "$staged_rust_files" ]; then
+        for file in $staged_rust_files; do
+            if [ -f "$file" ] && git diff --name-only | grep -q "^$file$"; then
+                status "Auto-staging formatted file: $file" "$YELLOW"
+                git add "$file"
+            fi
+        done
+    fi
+
+    # Verify formatting is now correct
+    if ! cargo fmt --all -- --check; then
+        status "Formatting check failed unexpectedly" "$RED"
+        exit 1
+    fi
+
+    status "Running clippy..." "$YELLOW"
+    if ! cargo clippy --all-targets --all-features -- -D warnings; then
+        status "Fix clippy warnings" "$RED"
+        exit 1
+    fi
+
+    # Only run tests if Rust source files changed (not just Cargo.toml/lock)
+    if [ -n "$staged_rust_files" ]; then
+        status "Running tests..." "$YELLOW"
+        if ! cargo test --all-features; then
+            status "Tests failed" "$RED"
+            exit 1
+        fi
+    else
+        status "Skipping tests (only Cargo files changed)" "$YELLOW"
+    fi
+else
+    status "Skipping cargo checks (no code changes)" "$YELLOW"
+fi
 
 if [ -n "$staged" ] && echo "$staged" | xargs grep -q "TODO\|FIXME\|XXX" 2>/dev/null; then
     status "Found TODO/FIXME/XXX in staged files" "$YELLOW"
