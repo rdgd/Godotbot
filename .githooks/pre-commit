@@ -108,9 +108,13 @@ if echo "$staged" | grep -q "^Cargo.toml$"; then
                     }
                 }
                 END { if (found == 0) exit 1 }
-            ' CHANGELOG.md 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba;}')
+            ' CHANGELOG.md 2>/dev/null)
+            CHANGELOG_STATUS=$?
 
-            if [ $? -eq 0 ] && [ -n "$CHANGELOG" ]; then
+            # Trim trailing blank lines
+            CHANGELOG=$(echo "$CHANGELOG" | sed -e :a -e '/^\n*$/{$d;N;ba;}')
+
+            if [ $CHANGELOG_STATUS -eq 0 ] && [ -n "$CHANGELOG" ]; then
                 TAG_MESSAGE="Release v$NEW_VERSION
 
 $CHANGELOG"
