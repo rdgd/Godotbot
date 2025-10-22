@@ -64,9 +64,7 @@ pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError>
         p
     };
 
-    let plugins = vec![
-        "res://addons/godotbot/plugin.cfg",
-    ];
+    let plugins = vec!["res://addons/godotbot/plugin.cfg"];
 
     let enabled_value = if let Some(existing) = project.get_value("editor_plugins", "enabled") {
         merge_packed_string_array(existing, &plugins)
