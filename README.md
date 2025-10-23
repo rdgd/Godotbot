@@ -4,12 +4,15 @@
 [![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/ci.yml)
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
-Do you wish you could simply `require('some-library')` in GDScript? Well now you can. It's your friendly helper robot for managing Godot projects - it's Godotbot!
+GDScript has been missing ergonomic tools for package management and module importing, until now! 
+It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
-Godobot is:
+Godobot is a small ecosystem:
 - CLI for managing Godot packages/dependencies/addons
-- Godot engine plugin for GUI management of dependencies and other useful project metadata
+- Godot GUI interface plugin for the Godotbot CLI
 - Dependency loading library for GDScript 
+
+This started off as a small hobby project for myself which I ended up spending more effort than I originally expected. This solves a big need for me and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
 ## Table of Contents
 - [Installation](#installation)
@@ -139,13 +142,17 @@ man bot
 ## Basic Commands
 
 ### `bot init`
-Create a new `Botfile` in the current directory.
-
 ```bash
-bot init # bot init my-project will create the project in a directory of the name provided
+bot init
+# or
+bot init my-project # will create the project in a directory of the name provided (my-project)
 ```
+- Creates a new `Botfile`
+- Creates or updates `addons/` directory
+- Populates addons with Godotbot core plug-in/library
+- Creates or updates your `project.godot` file
 
-Creates a Botfile with the following structure:
+Botfile has following structure:
 ```ini
 [package]
 name = "my-project" # either the name you provided or the name of the current directory by default 
