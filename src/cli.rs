@@ -38,6 +38,10 @@ pub struct Cli {
     /// Show only errors
     #[arg(short, long, global = true)]
     pub quiet: bool,
+
+    /// Use ASCII characters instead of Unicode symbols for output
+    #[arg(long, global = true)]
+    pub ascii: bool,
 }
 
 #[derive(Subcommand)]

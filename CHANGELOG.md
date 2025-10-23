@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.16] - 2025-10-22
+
+### Added
+Build targets 
+### Changed
+
+### Fixed
+UTF 8 garbled output in Godot console 
+### Removed
+
 ## [0.0.15] - 2025-10-22
 
 ### Added
@@ -60,7 +70,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.15...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.16...HEAD
+[0.0.16]: https://github.com/rdgd/bot/releases/tag/v0.0.16
 [0.0.15]: https://github.com/rdgd/bot/releases/tag/v0.0.15
 [0.0.14]: https://github.com/rdgd/bot/releases/tag/v0.0.14
 [0.0.13]: https://github.com/rdgd/bot/releases/tag/v0.0.13

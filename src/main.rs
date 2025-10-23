@@ -27,6 +27,7 @@ fn main() {
         logger::LogLevel::Normal
     };
     logger::init(log_level);
+    logger::init_ascii_mode(cli.ascii);
 
     upgrade::check_for_updates_on_startup();
 
