@@ -7,10 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.11] - 2025-10-22
+
+### Added
+Lots of tests.
+### Changed
+Updated release documentation. significant CICD updates.
+### Fixed
+Several fixes to the Godot plugin. 
+### Removed
+Lots of cruft.
 ## [0.0.10] - 2025-10-22
 
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.10...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.11...HEAD
+[0.0.11]: https://github.com/rdgd/bot/releases/tag/v0.0.11
 [0.0.10]: https://github.com/rdgd/bot/releases/tag/v0.0.10
