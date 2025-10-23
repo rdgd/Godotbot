@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.14] - 2025-10-22
+
+### Added
+
+### Changed
+migrated to ureq lib for http.
+### Fixed
+
+### Removed
+
 ## [0.0.13] - 2025-10-22
 
 ### Added
@@ -40,7 +50,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.13...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.14...HEAD
+[0.0.14]: https://github.com/rdgd/bot/releases/tag/v0.0.14
 [0.0.13]: https://github.com/rdgd/bot/releases/tag/v0.0.13
 [0.0.12]: https://github.com/rdgd/bot/releases/tag/v0.0.12
 [0.0.11]: https://github.com/rdgd/bot/releases/tag/v0.0.11

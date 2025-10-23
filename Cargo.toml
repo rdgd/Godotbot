@@ -1,10 +1,10 @@
 [package]
 name = "bot"
-version = "0.0.13"
+version = "0.0.14"
 edition = "2024"
 
 [dependencies]
-reqwest = { version = "0.12", features = ["blocking", "stream", "json"] }
+ureq = { version = "2.10", default-features = false, features = ["json", "gzip", "native-tls"] }
 flate2 = "1.0"
 tar = "0.4"
 indicatif = "0.17"
