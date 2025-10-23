@@ -2,12 +2,11 @@ name: CI
 
 on:
   pull_request:
-    branches: [ main, master, develop ]
+    branches: [ master, develop ]
 
 jobs:
-  # Call the reusable CI checks workflow
   ci-checks:
     uses: ./.github/workflows/ci-checks.yml
     with:
       run-dependency-check: true
-    secrets: inherit  # Pass all secrets to the reusable workflow
+    secrets: inherit 

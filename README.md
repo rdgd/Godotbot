@@ -1,15 +1,18 @@
 # Godotbot
 
-[![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions)
-
+[![Build Status](https://github.com/rdgd/godotbot/workflows/Release/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/release.yml)
+[![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/ci.yml)
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
-Do you wish you could simply `require('some-library')` in GDScript? Well now you can. It's your friendly helper robot for managing Godot projects - it's Godotbot!
+GDScript has been missing ergonomic tools for package management and module importing, until now! 
+It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
-Godobot is:
+Godobot is a small ecosystem:
 - CLI for managing Godot packages/dependencies/addons
-- Godot engine plugin for GUI management of dependencies and other useful project metadata
+- Godot GUI interface plugin for the Godotbot CLI
 - Dependency loading library for GDScript 
+
+This started off as a small hobby project for myself which I ended up spending more effort than I originally expected. This solves a big need for me and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
 ## Table of Contents
 - [Installation](#installation)
@@ -38,9 +41,9 @@ Godobot is:
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-macos-amd64
 
 # Install
 chmod +x bot-*
@@ -139,17 +142,24 @@ man bot
 ## Basic Commands
 
 ### `bot init`
-Create a new `Botfile` in the current directory.
-
 ```bash
-bot init # bot init my-project will create the project in a directory of the name provided
+bot init
+# or
+bot init my-project # will create the project in a directory of the name provided (my-project)
+#or
+bot init --godot-version x.x.x
 ```
+- Creates a new `Botfile`
+- Creates or updates `addons/` directory
+- Populates addons with Godotbot core plug-in/library
+- Creates or updates your `project.godot` file
 
-Creates a Botfile with the following structure:
+Botfile has following structure:
 ```ini
 [package]
 name = "my-project" # either the name you provided or the name of the current directory by default 
 version = "0.1.0"
+godot_version = "4.5.1" # Latest stable release is default value, but you can specify your version.
 
 [deps]
 ```

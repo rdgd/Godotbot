@@ -96,6 +96,17 @@ else
     echo -e "${YELLOW}Warning: Man page not found at $MAN_FILE${NC}"
 fi
 
+# Update README.md installation instructions
+README_FILE="README.md"
+if [ -f "$README_FILE" ]; then
+    echo "Updating README.md installation instructions..."
+    # Update download URLs in the installation section
+    # These lines look like: wget https://github.com/rdgd/bot/releases/download/vX.Y.Z/bot-linux-amd64
+    sed -i "s|releases/download/v[0-9]\+\.[0-9]\+\.[0-9]\+/|releases/download/v$NEW_VERSION/|g" "$README_FILE"
+else
+    echo -e "${YELLOW}Warning: README.md not found${NC}"
+fi
+
 # Update CHANGELOG.md
 CHANGELOG_FILE="CHANGELOG.md"
 if [ -f "$CHANGELOG_FILE" ]; then

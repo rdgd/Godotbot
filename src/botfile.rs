@@ -93,6 +93,12 @@ fn add_dependency(content: &str, package_spec: &str, version: &str) -> String {
     ini.to_string()
 }
 
+fn update_godot_version(content: &str, version: &str) -> String {
+    let mut ini = IniFile::parse(content);
+    ini.set_value("package", "godot_version", &format!("\"{}\"", version));
+    ini.to_string()
+}
+
 fn parse_dependencies(content: &str) -> Vec<Package> {
     let ini = IniFile::parse(content);
     let mut packages = vec![];
@@ -272,6 +278,44 @@ pub fn init(args: Vec<String>, godot_version: Option<&str>) -> Result<(), Botfil
         dir_name
     } else {
         crate::logger::info("Botfile already exists");
+
+        // Check if we need to update the godot_version in the existing Botfile
+        let existing_version = get_godot_version(&botfile_path)?;
+        let needs_update = match existing_version {
+            Some(ref existing) => existing != &version_to_use,
+            None => true, // No version in Botfile, need to add it
+        };
+
+        if needs_update {
+            let content = fs::read_to_string(&botfile_path).map_err(|e| {
+                BotfileError::CouldNotReadBotfile {
+                    path: botfile_path.clone(),
+                    source: e,
+                }
+            })?;
+
+            let new_content = update_godot_version(&content, &version_to_use);
+
+            fs::write(&botfile_path, new_content).map_err(|e| {
+                BotfileError::FailedToWriteBotfile {
+                    path: botfile_path.clone(),
+                    source: e,
+                }
+            })?;
+
+            if existing_version.is_some() {
+                crate::logger::info(&format!(
+                    "Updated godot_version to {} in Botfile",
+                    version_to_use
+                ));
+            } else {
+                crate::logger::info(&format!(
+                    "Added godot_version = \"{}\" to Botfile",
+                    version_to_use
+                ));
+            }
+        }
+
         get_project_name(&botfile_path)?
     };
 
