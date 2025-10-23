@@ -16,8 +16,26 @@ if ! command -v cargo &> /dev/null; then
 fi
 
 status "Checking formatting..." "$YELLOW"
+
+# Get list of staged Rust files
+staged_rust_files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.rs$' || true)
+
+# Run cargo fmt to format the code
+cargo fmt --all
+
+# If any staged files were modified by formatting, add them back to staging
+if [ -n "$staged_rust_files" ]; then
+    for file in $staged_rust_files; do
+        if [ -f "$file" ] && git diff --name-only | grep -q "^$file$"; then
+            status "Auto-staging formatted file: $file" "$YELLOW"
+            git add "$file"
+        fi
+    done
+fi
+
+# Verify formatting is now correct
 if ! cargo fmt --all -- --check; then
-    status "Run 'cargo fmt' to fix formatting" "$RED"
+    status "Formatting check failed unexpectedly" "$RED"
     exit 1
 fi
 
