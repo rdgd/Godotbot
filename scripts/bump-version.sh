@@ -132,10 +132,5 @@ else
 fi
 
 echo ""
-echo -e "${GREEN}✓ Version bumped from $CURRENT_VERSION to $NEW_VERSION${NC}"
+echo -e "${GREEN} Version bumped from $CURRENT_VERSION to $NEW_VERSION${NC}"
 echo ""
-echo "Next steps:"
-echo "  1. Review and edit CHANGELOG.md with your changes"
-echo "  2. Commit the changes: git add -A && git commit -m 'Bump version to $NEW_VERSION'"
-echo "  3. Tag the release: git tag -a v$NEW_VERSION -m 'Release v$NEW_VERSION'"
-echo "  4. Push: git push && git push --tags"
