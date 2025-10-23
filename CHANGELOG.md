@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.19] - 2025-10-23
+
+### Added
+godot_version tracking in Botfile as SOT
+### Changed
+
+### Fixed
+
+### Removed
+
 ## [0.0.18] - 2025-10-22
 
 ### Added
@@ -90,7 +100,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.18...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.19...HEAD
+[0.0.19]: https://github.com/rdgd/bot/releases/tag/v0.0.19
 [0.0.18]: https://github.com/rdgd/bot/releases/tag/v0.0.18
 [0.0.17]: https://github.com/rdgd/bot/releases/tag/v0.0.17
 [0.0.16]: https://github.com/rdgd/bot/releases/tag/v0.0.16

@@ -41,9 +41,9 @@ This started off as a small hobby project for myself which I ended up spending m
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.1.0/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-macos-amd64
 
 # Install
 chmod +x bot-*
@@ -146,6 +146,8 @@ man bot
 bot init
 # or
 bot init my-project # will create the project in a directory of the name provided (my-project)
+#or
+bot init --godot-version x.x.x
 ```
 - Creates a new `Botfile`
 - Creates or updates `addons/` directory
@@ -157,6 +159,7 @@ Botfile has following structure:
 [package]
 name = "my-project" # either the name you provided or the name of the current directory by default 
 version = "0.1.0"
+godot_version = "4.5.1" # Latest stable release is default value, but you can specify your version.
 
 [deps]
 ```

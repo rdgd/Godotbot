@@ -56,9 +56,17 @@ fn test_init_does_not_overwrite_existing_botfile() {
 
     let _result = ctx.bot_cmd().arg("init").assert();
 
-    // May succeed or fail depending on implementation, but should not overwrite
+    // Should preserve existing content but add missing godot_version
     let content = ctx.read_botfile();
-    assert_botfile_contains(&content, "name = \"existing\"");
+    // INI parser normalizes formatting, so check for the value (with or without spaces)
+    assert!(
+        content.contains("name=\"existing\"") || content.contains("name = \"existing\""),
+        "Botfile should preserve the project name"
+    );
+    assert!(
+        content.contains("godot_version"),
+        "Botfile should have godot_version added if missing"
+    );
 }
 
 #[test]
@@ -224,4 +232,45 @@ fn test_init_with_invalid_godot_version() {
         .arg("invalid")
         .assert()
         .failure();
+}
+
+#[test]
+fn test_init_updates_botfile_with_cli_version() {
+    let ctx = TestContext::new();
+    // Create Botfile with an old version
+    ctx.create_botfile("[package]\nname = \"test\"\ngodot_version = \"4.2.0\"\n\n[deps]\n");
+
+    ctx.bot_cmd()
+        .arg("init")
+        .arg("--godot-version")
+        .arg("4.5.0")
+        .assert()
+        .success();
+
+    let content = ctx.read_botfile();
+    assert!(
+        content.contains("godot_version=\"4.5.0\"")
+            || content.contains("godot_version = \"4.5.0\""),
+        "Botfile should be updated with CLI-specified version"
+    );
+    assert!(!content.contains("4.2.0"), "Old version should be replaced");
+}
+
+#[test]
+fn test_init_adds_default_version_to_existing_botfile() {
+    let ctx = TestContext::new();
+    // Create Botfile without any godot_version
+    ctx.create_botfile("[package]\nname = \"test\"\n\n[deps]\n");
+
+    ctx.bot_cmd().arg("init").assert().success();
+
+    let content = ctx.read_botfile();
+    assert!(
+        content.contains("godot_version"),
+        "Default godot_version should be added to existing Botfile"
+    );
+    assert!(
+        content.contains("4.5.1"),
+        "Should contain the default version 4.5.1"
+    );
 }
