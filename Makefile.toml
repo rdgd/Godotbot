@@ -73,3 +73,18 @@ script = [
   "cargo make ci",
   "cargo audit",
 ]
+
+[tasks.bump-ver]
+description = "Bump version (usage: cargo make bump-ver -- <major|minor|patch|M|m|p>)"
+script_runner = "bash"
+script = [
+  '''
+  VERSION_TYPE="${CARGO_MAKE_TASK_ARGS}"
+  if [ -z "$VERSION_TYPE" ]; then
+    echo "Error: Version type required (major|minor|patch|M|m|p)"
+    echo "Usage: cargo make bump-ver -- <major|minor|patch|M|m|p>"
+    exit 1
+  fi
+  ./scripts/bump-version.sh $VERSION_TYPE
+  '''
+]
