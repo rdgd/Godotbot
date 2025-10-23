@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.17] - 2025-10-22
+
+### Added
+Specifying Godot version in Botfile, same defaults, and version specified in project.godot
+### Changed
+
+### Fixed
+
+### Removed
+
 ## [0.0.16] - 2025-10-22
 
 ### Added
@@ -70,7 +80,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.16...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.17...HEAD
+[0.0.17]: https://github.com/rdgd/bot/releases/tag/v0.0.17
 [0.0.16]: https://github.com/rdgd/bot/releases/tag/v0.0.16
 [0.0.15]: https://github.com/rdgd/bot/releases/tag/v0.0.15
 [0.0.14]: https://github.com/rdgd/bot/releases/tag/v0.0.14

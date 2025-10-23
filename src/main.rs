@@ -5,6 +5,7 @@ mod cli;
 mod github;
 mod godot_addons;
 mod godot_project;
+mod godot_version;
 mod ini_parser;
 mod logger;
 mod manual;

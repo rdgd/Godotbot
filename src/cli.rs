@@ -50,6 +50,9 @@ pub enum Commands {
     Init {
         /// Project name (optional)
         name: Option<String>,
+        /// Godot version (e.g., 4.5.1, 4.3, 3.5) - defaults to 4.5.1
+        #[arg(long)]
+        godot_version: Option<String>,
     },
 
     /// Add a dependency (e.g., bot add author/project v1.0.0)
@@ -114,9 +117,12 @@ pub enum Commands {
 impl Commands {
     pub fn call(&self) -> Result<(), CLIError> {
         match self {
-            Commands::Init { name } => {
+            Commands::Init {
+                name,
+                godot_version,
+            } => {
                 let args = name.as_ref().map(|n| vec![n.clone()]).unwrap_or_default();
-                botfile::init(args)?
+                botfile::init(args, godot_version.as_deref())?
             }
             Commands::Config { action, key, value } => {
                 let mut args = vec![action.clone(), key.clone()];
