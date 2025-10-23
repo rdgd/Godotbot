@@ -164,7 +164,23 @@ fn get_project_name(botfile_path: &str) -> Result<String, BotfileError> {
     paths::get_current_dir_name().map_err(|e| e.into())
 }
 
-pub fn init(args: Vec<String>) -> Result<(), BotfileError> {
+fn get_godot_version(botfile_path: &str) -> Result<Option<String>, BotfileError> {
+    let content =
+        fs::read_to_string(botfile_path).map_err(|e| BotfileError::CouldNotReadBotfile {
+            path: botfile_path.to_string(),
+            source: e,
+        })?;
+
+    let ini = IniFile::parse(&content);
+
+    if let Some(version) = ini.get_value("package", "godot_version") {
+        return Ok(Some(strip_quotes(version).to_string()));
+    }
+
+    Ok(None)
+}
+
+pub fn init(args: Vec<String>, godot_version: Option<&str>) -> Result<(), BotfileError> {
     if !args.is_empty() {
         let target_path = Path::new(&args[0]);
 
@@ -206,12 +222,40 @@ pub fn init(args: Vec<String>) -> Result<(), BotfileError> {
         source: e,
     })?;
 
+    // Determine Godot version to use
+    // Priority: CLI flag > existing Botfile > default
+    let version_to_use = if let Some(cli_version) = godot_version {
+        cli_version.to_string()
+    } else if exists {
+        match get_godot_version(&botfile_path)? {
+            Some(existing_version) => existing_version,
+            None => {
+                // Botfile exists but has no version - use default
+                crate::logger::info(&format!(
+                    "No Godot version found in Botfile, using default: {}",
+                    crate::godot_version::default_godot_version()
+                ));
+                crate::godot_version::default_godot_version().to_string()
+            }
+        }
+    } else {
+        crate::godot_version::default_godot_version().to_string()
+    };
+
+    // Validate the version
+    if let Some(warning) = crate::godot_version::validate_version(&version_to_use) {
+        return Err(BotfileError::IoError {
+            context: format!("Invalid Godot version: {}", warning),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidInput, warning),
+        });
+    }
+
     let project_name = if !exists {
         crate::logger::info("Creating Botfile");
         let dir_name = paths::get_current_dir_name()?;
         let content = format!(
-            "[package]\nname = \"{}\"\nversion = \"0.1.0\"\n\n[deps]",
-            dir_name
+            "[package]\nname = \"{}\"\nversion = \"0.1.0\"\ngodot_version = \"{}\"\n\n[deps]",
+            dir_name, version_to_use
         );
         let mut file =
             fs::File::create("Botfile").map_err(|e| BotfileError::FailedToCreateBotfile {
@@ -238,7 +282,7 @@ pub fn init(args: Vec<String>) -> Result<(), BotfileError> {
     crate::logger::success("Installed godotbot addon (Bot.file() API + editor UI)");
 
     crate::logger::info("Configuring project.godot...");
-    crate::godot_project::ensure_project_godot(&project_name)?;
+    crate::godot_project::ensure_project_godot(&project_name, &version_to_use)?;
     crate::logger::success("project.godot configured");
 
     Ok(())

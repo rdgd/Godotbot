@@ -65,6 +65,12 @@ if [ "$has_code_changes" = true ]; then
     else
         status "Skipping tests (only Cargo files changed)" "$YELLOW"
     fi
+
+    # Auto-stage Cargo.lock if it was modified by cargo commands
+    if git diff --name-only | grep -q "^Cargo.lock$"; then
+        status "Auto-staging updated Cargo.lock" "$YELLOW"
+        git add Cargo.lock
+    fi
 else
     status "Skipping cargo checks (no code changes)" "$YELLOW"
 fi

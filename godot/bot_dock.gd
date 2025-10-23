@@ -530,7 +530,8 @@ func execute_bot_command(command: String) -> Dictionary:
 
 	if os_name == "Windows":
 		var bot_path = find_bot_executable()
-		var full_command = "cd /d \"" + project_path + "\" && \"" + bot_path + "\" " + command
+		# Use --ascii flag for Windows to avoid Unicode encoding issues
+		var full_command = "cd /d \"" + project_path + "\" && \"" + bot_path + "\" --ascii " + command
 		exit_code = OS.execute("cmd.exe", ["/c", full_command], output, true)
 
 		if exit_code != 0:

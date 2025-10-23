@@ -5,6 +5,7 @@ mod cli;
 mod github;
 mod godot_addons;
 mod godot_project;
+mod godot_version;
 mod ini_parser;
 mod logger;
 mod manual;
@@ -27,6 +28,7 @@ fn main() {
         logger::LogLevel::Normal
     };
     logger::init(log_level);
+    logger::init_ascii_mode(cli.ascii);
 
     upgrade::check_for_updates_on_startup();
 

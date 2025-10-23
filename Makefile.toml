@@ -88,3 +88,47 @@ script = [
   ./scripts/bump-version.sh $VERSION_TYPE
   '''
 ]
+
+# Cross-compilation targets
+[tasks.build-linux]
+description = "Build for Linux (native)"
+command = "cargo"
+args = ["build", "--release"]
+
+[tasks.build-windows]
+description = "Build for Windows x64"
+command = "cargo"
+args = ["build", "--release", "--target", "x86_64-pc-windows-gnu"]
+
+[tasks.build-macos-intel]
+description = "Build for macOS Intel (x86_64) - requires osxcross"
+command = "cargo"
+args = ["build", "--release", "--target", "x86_64-apple-darwin"]
+
+[tasks.build-macos-arm]
+description = "Build for macOS Apple Silicon (aarch64) - requires osxcross"
+command = "cargo"
+args = ["build", "--release", "--target", "aarch64-apple-darwin"]
+
+[tasks.build-all]
+description = "Build for all platforms (Linux + Windows)"
+dependencies = [
+  "build-linux",
+  "build-windows",
+]
+script_runner = "bash"
+script = [
+  '''
+  echo ""
+  echo "====================================="
+  echo "Cross-compilation build complete!"
+  echo "====================================="
+  echo ""
+  echo "Linux binary:   target/release/bot"
+  echo "Windows binary: target/x86_64-pc-windows-gnu/release/bot.exe"
+  echo ""
+  echo "Note: macOS builds require osxcross setup."
+  echo "To build for macOS: cargo make build-macos-intel (or build-macos-arm)"
+  echo ""
+  '''
+]

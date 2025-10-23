@@ -139,3 +139,89 @@ fn test_init_with_quiet_flag() {
 
     assert!(ctx.botfile_exists());
 }
+
+#[test]
+fn test_init_includes_godot_version_in_botfile() {
+    let ctx = TestContext::new();
+
+    ctx.bot_cmd().arg("init").assert().success();
+
+    let content = ctx.read_botfile();
+    assert!(
+        content.contains("godot_version"),
+        "Botfile should include godot_version"
+    );
+    assert!(
+        content.contains("godot_version = \"4.5.1\""),
+        "Default Godot version should be 4.5.1"
+    );
+}
+
+#[test]
+fn test_init_with_custom_godot_version() {
+    let ctx = TestContext::new();
+
+    ctx.bot_cmd()
+        .arg("init")
+        .arg("--godot-version")
+        .arg("4.2.1")
+        .assert()
+        .success();
+
+    let content = ctx.read_botfile();
+    assert!(
+        content.contains("godot_version = \"4.2.1\""),
+        "Botfile should contain specified Godot version"
+    );
+}
+
+#[test]
+fn test_init_sets_config_version_in_project_godot() {
+    let ctx = TestContext::new();
+
+    ctx.bot_cmd().arg("init").assert().success();
+
+    let project_godot = ctx.project_path().join("project.godot");
+    let content = fs::read_to_string(project_godot).unwrap();
+    assert!(
+        content.contains("config_version=5"),
+        "project.godot should have config_version=5 for Godot 4.x"
+    );
+}
+
+#[test]
+fn test_init_with_godot_3x_version() {
+    let ctx = TestContext::new();
+
+    ctx.bot_cmd()
+        .arg("init")
+        .arg("--godot-version")
+        .arg("3.5")
+        .assert()
+        .success();
+
+    let content = ctx.read_botfile();
+    assert!(
+        content.contains("godot_version = \"3.5\""),
+        "Botfile should contain Godot 3.5"
+    );
+
+    let project_godot = ctx.project_path().join("project.godot");
+    let godot_content = fs::read_to_string(project_godot).unwrap();
+    assert!(
+        godot_content.contains("config_version=4"),
+        "project.godot should have config_version=4 for Godot 3.x"
+    );
+}
+
+#[test]
+fn test_init_with_invalid_godot_version() {
+    let ctx = TestContext::new();
+
+    ctx.bot_cmd()
+        .arg("init")
+        .arg("--godot-version")
+        .arg("invalid")
+        .assert()
+        .failure();
+}

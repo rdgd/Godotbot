@@ -44,16 +44,41 @@ fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
     format!("PackedStringArray({})", items_str)
 }
 
-pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError> {
+pub fn ensure_project_godot(
+    project_name: &str,
+    godot_version: &str,
+) -> Result<(), GodotProjectError> {
     let project_path = "project.godot";
     let exists = Path::new(project_path).exists();
+
+    // Parse the Godot version to get config_version
+    let config_version = crate::godot_version::parse_godot_version(godot_version).map_err(|e| {
+        GodotProjectError::IoError {
+            context: format!("Failed to parse Godot version '{}': {}", godot_version, e),
+            source: std::io::Error::new(std::io::ErrorKind::InvalidInput, e),
+        }
+    })?;
 
     let mut project = if exists {
         let content = fs::read_to_string(project_path).map_err(|e| GodotProjectError::IoError {
             context: format!("Failed to read project.godot at '{}'", project_path),
             source: e,
         })?;
-        IniFile::parse(&content)
+        let p = IniFile::parse(&content);
+
+        // Check if config_version already exists and differs
+        if let Some(existing_config) = p.get_value("", "config_version") {
+            let existing_value: u32 = existing_config.parse().unwrap_or(0);
+            if existing_value != config_version && existing_value != 0 {
+                crate::logger::warning(&format!(
+                    "Existing project.godot has config_version={}, but Botfile specifies Godot {} (config_version={})",
+                    existing_value, godot_version, config_version
+                ));
+                crate::logger::info(&format!("Updating to config_version={}", config_version));
+            }
+        }
+
+        p
     } else {
         let mut p = IniFile::new();
         p.set_value(
@@ -63,6 +88,9 @@ pub fn ensure_project_godot(project_name: &str) -> Result<(), GodotProjectError>
         );
         p
     };
+
+    // Set config_version in the root section (empty section name)
+    project.set_value("", "config_version", &config_version.to_string());
 
     let plugins = vec!["res://addons/godotbot/plugin.cfg"];
 
