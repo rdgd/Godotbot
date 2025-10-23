@@ -23,3 +23,10 @@ predicates = "3.1"
 assert_fs = "1.1"
 httpmock = "0.8"
 serial_test = "3.0"
+
+[profile.release]
+opt-level = 'z' 
+lto = true          
+codegen-units = 1   
+strip = true       
+panic = 'abort'     
