@@ -35,6 +35,7 @@ var botfile_existed: bool = false
 @onready var set_token_btn = $MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenRow/SetTokenBtn
 @onready var clear_token_btn = $MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenRow/ClearTokenBtn
 @onready var token_status_label = $MainScroll/StatusContainer/ConfigPanel/ConfigContainer/GitHubTokenContainer/TokenStatusLabel
+@onready var status_label = $MainScroll/StatusContainer/StatusRow/StatusLabel
 
 func _ready():
 	init_botfile_btn.pressed.connect(_on_init_pressed)
@@ -425,29 +426,64 @@ func _on_clear_token_pressed():
 
 	clear_token_btn.disabled = false
 
+## Update status label with message and color
+## @param message: Text to display (empty string to clear)
+## @param color: Color to use (default white)
+func update_status(message: String, color: Color = Color.WHITE):
+	status_label.text = message
+	status_label.modulate = color
+
+## Print bot command output to Godot console
+## @param command: The command that was run
+## @param result: Dictionary with "exit_code" and "output" from execute_bot_command
+func print_command_output(command: String, result: Dictionary):
+	if result["output"].size() > 0:
+		print("Godotbot: Running 'bot " + command + "'")
+		for line in result["output"]:
+			if line.strip_edges() != "":
+				print("  " + line)
+
+	if result["exit_code"] == 0:
+		print("Godotbot: Command completed successfully")
+	else:
+		print("Godotbot: Command failed with exit code " + str(result["exit_code"]))
+
 func _on_install_pressed():
 	install_btn.disabled = true
+	update_status("Installing dependencies...", Color(0.4, 0.7, 1))
 	await get_tree().process_frame
 
 	var result = execute_bot_command("install")
+	print_command_output("install", result)
 
 	if result["exit_code"] == 0:
+		update_status("✓ Install complete", Color(0.4, 1, 0.4))
 		if plugin_instance and plugin_instance.get_editor_interface():
 			plugin_instance.get_editor_interface().get_resource_filesystem().scan()
 	else:
+		update_status("✗ Install failed", Color(1, 0.4, 0.4))
 		push_error("Godotbot: Failed to install dependencies (exit code: " + str(result["exit_code"]) + ")")
 
+	await get_tree().create_timer(3.0).timeout
+	update_status("", Color.WHITE)
 	install_btn.disabled = false
 
 func _on_clean_pressed():
 	clean_btn.disabled = true
+	update_status("Cleaning cache...", Color(0.4, 0.7, 1))
 	await get_tree().process_frame
 
 	var result = execute_bot_command("clean")
+	print_command_output("clean", result)
 
-	if result["exit_code"] != 0:
+	if result["exit_code"] == 0:
+		update_status("✓ Cache cleaned", Color(0.4, 1, 0.4))
+	else:
+		update_status("✗ Clean failed", Color(1, 0.4, 0.4))
 		push_error("Godotbot: Failed to clean cache (exit code: " + str(result["exit_code"]) + ")")
 
+	await get_tree().create_timer(3.0).timeout
+	update_status("", Color.WHITE)
 	clean_btn.disabled = false
 
 func _on_refresh_pressed():

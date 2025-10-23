@@ -115,7 +115,7 @@ content_margin_top = 4.0
 content_margin_right = 6.0
 content_margin_bottom = 4.0
 
-[node name="BotDock" type="VBoxContainer"]
+[node name="Godotbot" type="VBoxContainer"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
