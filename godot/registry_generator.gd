@@ -176,8 +176,6 @@ func _process_addon(addon_name: String, addon_path: String, all_paths: Dictionar
 	var root_entry = _resolve_addon_entrypoint(addon_name, addon_path, botfile_data)
 	if root_entry != "":
 		all_paths[addon_name] = root_entry
-	else:
-		push_warning("Bot System: No entry point found for addon '" + addon_name + "'")
 
 	if not botfile_data.is_empty():
 		var paths_array = BotfileParser.get_paths(botfile_data)
@@ -204,9 +202,7 @@ func _process_addon(addon_name: String, addon_path: String, all_paths: Dictionar
 
 	for require_path in scanned_paths.keys():
 		if all_paths.has(require_path):
-			if not botfile_data.is_empty():
-				push_warning("Bot file loader: Botfile path '" + require_path + "' overrides auto-discovered file")
-			else:
+			if botfile_data.is_empty():
 				push_error("Bot file loader: Path conflict for '" + require_path + "'")
 		else:
 			all_paths[require_path] = scanned_paths[require_path]
@@ -249,13 +245,8 @@ func _process_project_files(all_paths: Dictionary) -> void:
 		var full_path = project_files[relative_path]
 		var qualified_path = project_name + "/" + relative_path
 
-		if all_paths.has(qualified_path):
-			if paths_array.size() > 0:
-				push_warning("Bot System: Project Botfile path '" + qualified_path + "' overrides auto-discovered file")
-			# Botfile takes precedence
-			all_paths[qualified_path] = full_path
-		else:
-			all_paths[qualified_path] = full_path
+		# Botfile takes precedence over auto-discovered files
+		all_paths[qualified_path] = full_path
 
 func _resolve_addon_entrypoint(addon_name: String, addon_path: String, botfile_data: Dictionary) -> String:
 	if not botfile_data.is_empty():
