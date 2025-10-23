@@ -102,44 +102,42 @@ impl Package {
         pb
     }
 
-    fn send_request(&self) -> Result<reqwest::blocking::Response, io::Error> {
-        let client = reqwest::blocking::Client::new();
-        let mut request = client.get(self.mk_url());
+    fn send_request(&self) -> Result<ureq::Response, io::Error> {
+        let mut request = ureq::get(&self.mk_url());
 
         match user::get_github_token() {
             Ok(Some(token)) => {
-                request = request.header("Authorization", format!("Bearer {}", token));
+                request = request.set("Authorization", &format!("Bearer {}", token));
             }
             Ok(None) => {}
             Err(e) => crate::logger::warning(&format!("Failed to read GitHub token: {}", e)),
         }
 
-        let response = request.send().map_err(|e| {
+        let response = request.call().map_err(|e| {
             crate::logger::error(&format!("Network error: {}", e));
-            io::Error::other("Failed to download")
-        })?;
-
-        response.error_for_status().map_err(|e| {
-            crate::logger::error(&format!("HTTP error: {}", e));
             crate::logger::error(&format!("URL: {}", self.mk_url()));
             crate::logger::error("This usually means the tag doesn't exist or the repo is private");
             io::Error::new(io::ErrorKind::NotFound, "Package not found")
-        })
+        })?;
+
+        Ok(response)
     }
 
-    fn stream_to_file(
-        &self,
-        mut response: reqwest::blocking::Response,
-        filename: &str,
-    ) -> io::Result<()> {
-        let pb = Self::create_progress_bar(response.content_length().unwrap_or(0));
+    fn stream_to_file(&self, response: ureq::Response, filename: &str) -> io::Result<()> {
+        let content_length = response
+            .header("content-length")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0);
+
+        let pb = Self::create_progress_bar(content_length);
 
         let mut file = fs::File::create(filename)?;
         let mut downloaded = 0u64;
         let mut buf = [0; 8192];
+        let mut reader = response.into_reader();
 
         loop {
-            let n = response.read(&mut buf)?;
+            let n = reader.read(&mut buf)?;
             if n == 0 {
                 break;
             }
@@ -153,19 +151,18 @@ impl Package {
     }
 
     pub fn verify(&self) -> io::Result<bool> {
-        let client = reqwest::blocking::Client::new();
-        let mut request = client.head(self.mk_url());
+        let mut request = ureq::head(&self.mk_url());
 
         match user::get_github_token() {
             Ok(Some(token)) => {
-                request = request.header("Authorization", format!("Bearer {}", token));
+                request = request.set("Authorization", &format!("Bearer {}", token));
             }
             Ok(None) => {}
             Err(_) => {}
         }
 
-        match request.send() {
-            Ok(response) => Ok(response.status().is_success()),
+        match request.call() {
+            Ok(response) => Ok(response.status() >= 200 && response.status() < 300),
             Err(_) => Ok(false),
         }
     }

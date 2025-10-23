@@ -91,29 +91,23 @@ fn download_binary(version: &str, binary_name: &str) -> Result<Vec<u8>, UpdateEr
 
     crate::logger::info(&format!("Downloading from {}", url));
 
-    let client = reqwest::blocking::Client::new();
-    let mut request = client.get(&url);
+    let mut request = ureq::get(&url);
 
     if let Ok(Some(token)) = user::get_github_token() {
-        request = request.header("Authorization", format!("Bearer {}", token));
+        request = request.set("Authorization", &format!("Bearer {}", token));
     }
 
     let response = request
-        .send()
+        .call()
         .map_err(|e| UpdateError::DownloadFailed(e.to_string()))?;
 
-    if !response.status().is_success() {
-        return Err(UpdateError::DownloadFailed(format!(
-            "HTTP {}: {}",
-            response.status(),
-            url
-        )));
-    }
+    let mut reader = response.into_reader();
+    let mut buffer = Vec::new();
+    reader
+        .read_to_end(&mut buffer)
+        .map_err(|e| UpdateError::DownloadFailed(e.to_string()))?;
 
-    response
-        .bytes()
-        .map(|b| b.to_vec())
-        .map_err(|e| UpdateError::DownloadFailed(e.to_string()))
+    Ok(buffer)
 }
 
 fn get_current_exe_path() -> Result<PathBuf, UpdateError> {

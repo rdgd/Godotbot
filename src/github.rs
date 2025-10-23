@@ -22,26 +22,19 @@ pub fn fetch_latest_release(author: &str, name: &str) -> io::Result<Release> {
         author, name
     );
 
-    let client = reqwest::blocking::Client::new();
-    let mut req = client
-        .get(&url)
-        .header("User-Agent", "godotbot")
-        .header("Accept", "application/vnd.github+json");
+    let mut req = ureq::get(&url)
+        .set("User-Agent", "godotbot")
+        .set("Accept", "application/vnd.github+json");
 
     if let Ok(Some(token)) = crate::user::get_github_token() {
-        req = req.header("Authorization", format!("Bearer {}", token));
+        req = req.set("Authorization", &format!("Bearer {}", token));
     }
 
-    let resp = req.send().map_err(|e| io::Error::other(e.to_string()))?;
+    let resp = req
+        .call()
+        .map_err(|e| io::Error::new(io::ErrorKind::NotFound, format!("HTTP error: {}", e)))?;
 
-    if !resp.status().is_success() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            format!("HTTP {}", resp.status()),
-        ));
-    }
-
-    resp.json::<Release>()
+    resp.into_json::<Release>()
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))
 }
 
