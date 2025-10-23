@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.18] - 2025-10-22
+
+### Added
+
+### Changed
+default plugin placement now sharing space with File Explorer 
+### Fixed
+Some unhelpful warning logs in godot 
+### Removed
+
 ## [0.0.17] - 2025-10-22
 
 ### Added
@@ -80,7 +90,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.17...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.18...HEAD
+[0.0.18]: https://github.com/rdgd/bot/releases/tag/v0.0.18
 [0.0.17]: https://github.com/rdgd/bot/releases/tag/v0.0.17
 [0.0.16]: https://github.com/rdgd/bot/releases/tag/v0.0.16
 [0.0.15]: https://github.com/rdgd/bot/releases/tag/v0.0.15

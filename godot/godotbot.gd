@@ -31,7 +31,7 @@ func _enter_tree() -> void:
 		push_error("Godotbot: Failed to instantiate dock")
 		return
 
-	add_control_to_dock(DOCK_SLOT_LEFT_UL, dock_instance)
+	add_control_to_dock(DOCK_SLOT_LEFT_BL, dock_instance)
 	botfile_path = ProjectSettings.globalize_path("res://Botfile")
 
 	if dock_instance.has_method("initialize"):
@@ -55,7 +55,7 @@ func toggle_dock_visibility():
 	if dock_instance:
 		dock_visible = !dock_visible
 		if dock_visible:
-			add_control_to_dock(DOCK_SLOT_LEFT_UL, dock_instance)
+			add_control_to_dock(DOCK_SLOT_LEFT_BL, dock_instance)
 		else:
 			remove_control_from_docks(dock_instance)
 
