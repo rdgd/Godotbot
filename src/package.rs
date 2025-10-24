@@ -199,6 +199,87 @@ impl Package {
         }
     }
 
+    /// Detect if a directory contains plugin content markers
+    fn is_content_root(path: &Path) -> io::Result<bool> {
+        for entry in fs::read_dir(path)? {
+            let entry = entry?;
+            let file_name = entry.file_name();
+            let name = file_name.to_string_lossy();
+
+            // Check for plugin markers
+            if name == "plugin.cfg" || name == "Botfile" || name.ends_with(".gd") {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Find the content root by traversing thin directory hierarchies
+    fn find_content_root(start_path: &Path) -> io::Result<PathBuf> {
+        let mut current = start_path.to_path_buf();
+
+        loop {
+            // Check if current directory is the content root
+            if Self::is_content_root(&current)? {
+                return Ok(current);
+            }
+
+            // List items in current directory
+            let entries: Vec<_> = fs::read_dir(&current)?.filter_map(|e| e.ok()).collect();
+
+            // Filter out .godot directories and hidden files
+            let valid_entries: Vec<_> = entries
+                .iter()
+                .filter(|e| {
+                    let name = e.file_name();
+                    let name_str = name.to_string_lossy();
+                    !name_str.starts_with('.') && name_str != ".godot"
+                })
+                .collect();
+
+            // If we have exactly one valid directory, go deeper
+            if valid_entries.len() == 1 {
+                let entry = valid_entries[0];
+                if entry.file_type()?.is_dir() {
+                    current = entry.path();
+                    continue;
+                }
+            }
+
+            // Multiple items or single file = this is the content root
+            return Ok(current);
+        }
+    }
+
+    /// Move content from source to destination, skipping .godot directories
+    fn move_content(src: &Path, dst: &Path) -> io::Result<()> {
+        if !dst.exists() {
+            fs::create_dir_all(dst)?;
+        }
+
+        for entry in fs::read_dir(src)? {
+            let entry = entry?;
+            let file_name = entry.file_name();
+            let name = file_name.to_string_lossy();
+
+            // Skip .godot directories and hidden files
+            if name.starts_with('.') || name == ".godot" {
+                continue;
+            }
+
+            let src_path = entry.path();
+            let dst_path = dst.join(&file_name);
+
+            if entry.file_type()?.is_dir() {
+                Self::copy_dir_recursive(&src_path, &dst_path)?;
+            } else {
+                fs::copy(&src_path, &dst_path)?;
+            }
+        }
+
+        Ok(())
+    }
+
     fn copy_dir_recursive(src: &Path, dst: &Path) -> io::Result<()> {
         if !dst.exists() {
             fs::create_dir_all(dst)?;
@@ -226,36 +307,33 @@ impl Package {
                 let filename = self
                     .mk_filename()
                     .map_err(|e| io::Error::other(e.to_string()))?;
-                let file = fs::File::open(&filename)?;
-                let tar_gz = GzDecoder::new(file);
-                let mut archive = Archive::new(tar_gz);
 
                 let dirname = self
                     .mk_dirname()
                     .map_err(|e| io::Error::other(e.to_string()))?;
-                let dest = PathBuf::from(dirname);
+                let dest = PathBuf::from(&dirname);
 
-                // Directory flattening during extraction
-                for entry_result in archive.entries()? {
-                    let mut entry = entry_result?;
-                    let path = entry.path()?;
+                // Step 1: Extract to temporary directory
+                let temp_dir = tempfile::tempdir()?;
+                let temp_path = temp_dir.path();
 
-                    // GitHub archives wrap in top-level dir (repo-tag/)
-                    // Skip it to extract directly into addons/package-name/
-                    let stripped = path.components().skip(1).collect::<PathBuf>();
-
-                    // Skip nested addons/ and .godot/ directories
-                    // Prevents: addons/foo/addons/bar -> addons/foo/bar
-                    // Avoids: .godot/ metadata files
-                    if let Some(first) = stripped.components().next() {
-                        let s = first.as_os_str().to_string_lossy();
-                        if s == "addons" || s == ".godot" {
-                            continue;
-                        }
-                    }
-
-                    entry.unpack(dest.join(stripped))?;
+                {
+                    let file = fs::File::open(&filename)?;
+                    let tar_gz = GzDecoder::new(file);
+                    let mut archive = Archive::new(tar_gz);
+                    archive.unpack(temp_path)?;
                 }
+
+                // Step 2: Find content root by detecting plugin markers
+                let content_root = Self::find_content_root(temp_path)?;
+
+                crate::logger::verbose(&format!(
+                    "Content root detected at: {}",
+                    content_root.display()
+                ));
+
+                // Step 3: Move content from temp to final destination
+                Self::move_content(&content_root, &dest)?;
 
                 Ok(())
             }
@@ -290,6 +368,22 @@ impl Package {
             .mk_dirname()
             .map_err(|e| io::Error::other(e.to_string()))?;
         Ok(PathBuf::from(dirname).join("Botfile"))
+    }
+
+    /// Check if package has a plugin.cfg file and return its path relative to project root
+    pub fn plugin_config_path(&self) -> io::Result<Option<String>> {
+        let dirname = self
+            .mk_dirname()
+            .map_err(|e| io::Error::other(e.to_string()))?;
+        let plugin_cfg = PathBuf::from(&dirname).join("plugin.cfg");
+
+        if plugin_cfg.exists() {
+            // Return path relative to project root (e.g., "addons/Gut/plugin.cfg")
+            let relative = format!("addons/{}/plugin.cfg", self.name);
+            Ok(Some(relative))
+        } else {
+            Ok(None)
+        }
     }
 
     pub fn read_dependencies(&self) -> io::Result<Vec<Package>> {

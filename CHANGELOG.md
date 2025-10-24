@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.20] - 2025-10-24
+
+### Added
+
+### Changed
+
+### Fixed
+Bad assumptions about package structure 
+### Removed
+
 ## [0.0.19] - 2025-10-23
 
 ### Added
@@ -100,7 +110,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.19...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.20...HEAD
+[0.0.20]: https://github.com/rdgd/bot/releases/tag/v0.0.20
 [0.0.19]: https://github.com/rdgd/bot/releases/tag/v0.0.19
 [0.0.18]: https://github.com/rdgd/bot/releases/tag/v0.0.18
 [0.0.17]: https://github.com/rdgd/bot/releases/tag/v0.0.17

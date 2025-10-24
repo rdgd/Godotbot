@@ -41,9 +41,9 @@ This started off as a small hobby project for myself which I ended up spending m
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.20/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.0.19/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.20/bot-macos-amd64
 
 # Install
 chmod +x bot-*
@@ -81,6 +81,7 @@ Godotbot is driven by the `Botfile` in your project. When a `Botfile` is detecte
 [package]
 name = "my-project"
 version = "0.1.0"
+enable_plugins = false # Not required. Packages which represent Godot editor plugins are enabled by default.
 
 [deps]
 dialogic-godot/dialogic = "v2.0" # Github-username/repo-name = valid-tag
@@ -91,6 +92,10 @@ path:../my-local-addon = "local"
 **Package Sources:**
 - GitHub: `author/project = "version"`
 - Local path: `path:../relative/path = "any-version"`
+
+**Package Settings:**
+- `enable_plugins` - Automatically enable plugins in `project.godot` (default: `true`)
+  - Set to `false` to disable auto-enabling and manage plugins manually
 
 ## Private Repositories
 Bot supports private GitHub repositories using Personal Access Tokens (PAT).
@@ -119,6 +124,7 @@ bot install
 
 **Creating a GitHub Token:**
 1. Go to https://github.com/settings/tokens
+h OK stop that 
 2. Click "Generate new token" → "Generate new token (classic)"
 3. Give it a name (e.g., "Bot CLI")
 4. Select scope: `repo` (Full control of private repositories)

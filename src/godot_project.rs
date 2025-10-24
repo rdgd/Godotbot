@@ -114,3 +114,48 @@ pub fn ensure_project_godot(
 
     Ok(())
 }
+
+/// Enable a plugin in project.godot by adding it to editor_plugins/enabled
+pub fn enable_plugin(plugin_path: &str) -> Result<(), GodotProjectError> {
+    let project_path = "project.godot";
+
+    if !Path::new(project_path).exists() {
+        return Err(GodotProjectError::IoError {
+            context: "project.godot not found".to_string(),
+            source: std::io::Error::new(
+                std::io::ErrorKind::NotFound,
+                "Cannot enable plugin without project.godot",
+            ),
+        });
+    }
+
+    let content = fs::read_to_string(project_path).map_err(|e| GodotProjectError::IoError {
+        context: format!("Failed to read project.godot at '{}'", project_path),
+        source: e,
+    })?;
+
+    let mut project = IniFile::parse(&content);
+
+    let plugin = format!("res://{}", plugin_path);
+    let plugins = vec![plugin.as_str()];
+
+    let enabled_value = if let Some(existing) = project.get_value("editor_plugins", "enabled") {
+        merge_packed_string_array(existing, &plugins)
+    } else {
+        let items_str = plugins
+            .iter()
+            .map(|s| format!("\"{}\"", s))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("PackedStringArray({})", items_str)
+    };
+
+    project.set_value("editor_plugins", "enabled", &enabled_value);
+
+    fs::write(project_path, project.to_string()).map_err(|e| GodotProjectError::IoError {
+        context: format!("Failed to write project.godot at '{}'", project_path),
+        source: e,
+    })?;
+
+    Ok(())
+}
