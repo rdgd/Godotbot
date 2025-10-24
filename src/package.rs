@@ -88,7 +88,8 @@ impl Package {
 
     fn mk_dirname(&self) -> Result<String, crate::paths::PathError> {
         let addons_path = paths::mk_addons_path()?;
-        Ok(format!("{}/{}/", addons_path, self.name))
+        // Normalize addon directory names to lowercase for cross-platform compatibility
+        Ok(format!("{}/{}/", addons_path, self.name.to_lowercase()))
     }
 
     fn create_progress_bar(total_size: u64) -> ProgressBar {
@@ -252,6 +253,25 @@ impl Package {
     }
 
     /// Move content from source to destination, skipping .godot directories
+    /// Find an existing directory with case-insensitive name match
+    fn find_case_insensitive_dir(parent: &Path, name: &str) -> io::Result<Option<PathBuf>> {
+        if !parent.exists() {
+            return Ok(None);
+        }
+
+        for entry in fs::read_dir(parent)? {
+            let entry = entry?;
+            if entry.file_type()?.is_dir() {
+                let entry_name = entry.file_name();
+                let entry_name_str = entry_name.to_string_lossy();
+                if entry_name_str.eq_ignore_ascii_case(name) {
+                    return Ok(Some(entry.path()));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     fn move_content(src: &Path, dst: &Path) -> io::Result<()> {
         if !dst.exists() {
             fs::create_dir_all(dst)?;
@@ -268,7 +288,18 @@ impl Package {
             }
 
             let src_path = entry.path();
-            let dst_path = dst.join(&file_name);
+
+            // Check for case-insensitive directory match
+            let dst_path = if entry.file_type()?.is_dir() {
+                if let Some(existing_dir) = Self::find_case_insensitive_dir(dst, &name)? {
+                    existing_dir
+                } else {
+                    // Use lowercase for new directories to ensure consistency
+                    dst.join(name.to_lowercase())
+                }
+            } else {
+                dst.join(&file_name)
+            };
 
             if entry.file_type()?.is_dir() {
                 Self::copy_dir_recursive(&src_path, &dst_path)?;
@@ -289,7 +320,20 @@ impl Package {
             let entry = entry?;
             let ty = entry.file_type()?;
             let src_path = entry.path();
-            let dst_path = dst.join(entry.file_name());
+            let file_name = entry.file_name();
+            let name = file_name.to_string_lossy();
+
+            // Check for case-insensitive directory match
+            let dst_path = if ty.is_dir() {
+                if let Some(existing_dir) = Self::find_case_insensitive_dir(dst, &name)? {
+                    existing_dir
+                } else {
+                    // Use lowercase for new directories to ensure consistency
+                    dst.join(name.to_lowercase())
+                }
+            } else {
+                dst.join(&file_name)
+            };
 
             if ty.is_dir() {
                 Self::copy_dir_recursive(&src_path, &dst_path)?;

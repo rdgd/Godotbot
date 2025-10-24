@@ -1,6 +1,6 @@
 use include_dir::{Dir, include_dir};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 // Embed the unified godot plugin directory at compile time
@@ -14,6 +14,40 @@ pub enum GodotAddonsError {
         #[source]
         source: std::io::Error,
     },
+}
+
+/// Find an existing directory with case-insensitive name match
+fn find_case_insensitive_dir(
+    parent: &Path,
+    name: &str,
+) -> Result<Option<PathBuf>, GodotAddonsError> {
+    if !parent.exists() {
+        return Ok(None);
+    }
+
+    for entry in fs::read_dir(parent).map_err(|e| GodotAddonsError::IoError {
+        context: format!("Failed to read directory '{}'", parent.display()),
+        source: e,
+    })? {
+        let entry = entry.map_err(|e| GodotAddonsError::IoError {
+            context: format!("Failed to read directory entry in '{}'", parent.display()),
+            source: e,
+        })?;
+
+        let file_type = entry.file_type().map_err(|e| GodotAddonsError::IoError {
+            context: format!("Failed to get file type for '{}'", entry.path().display()),
+            source: e,
+        })?;
+
+        if file_type.is_dir() {
+            let entry_name = entry.file_name();
+            let entry_name_str = entry_name.to_string_lossy();
+            if entry_name_str.eq_ignore_ascii_case(name) {
+                return Ok(Some(entry.path()));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// Extract the embedded Godot addon to the specified addons directory
@@ -64,11 +98,19 @@ fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsEr
             continue;
         }
 
-        let dest = dest_path.join(dir_name);
-        fs::create_dir_all(&dest).map_err(|e| GodotAddonsError::IoError {
-            context: format!("Failed to create directory '{}'", dest.display()),
-            source: e,
-        })?;
+        // Check for case-insensitive directory match
+        let dest = if let Some(existing_dir) = find_case_insensitive_dir(dest_path, &dir_name_str)?
+        {
+            existing_dir
+        } else {
+            // Use lowercase for new directories to ensure consistency
+            let new_dest = dest_path.join(dir_name_str.to_lowercase());
+            fs::create_dir_all(&new_dest).map_err(|e| GodotAddonsError::IoError {
+                context: format!("Failed to create directory '{}'", new_dest.display()),
+                source: e,
+            })?;
+            new_dest
+        };
 
         extract_dir_contents(subdir, &dest)?;
     }

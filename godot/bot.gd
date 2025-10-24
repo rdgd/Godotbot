@@ -13,7 +13,7 @@ extends Object
 ## Runtime (dynamic ResourceLoader.load):
 ##   var runtime = Bot.file("addon-name", true)
 
-const _registry = preload("res://addons/godotbot/bot_registry.gd")
+const _registry = preload("bot_registry.gd")
 const FILES = BotRegistry.FILES
 const FILE_PATHS = BotRegistry.FILE_PATHS
 

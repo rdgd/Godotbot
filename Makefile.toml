@@ -48,6 +48,23 @@ install_crate = { crate_name = "cargo-watch", binary = "cargo-watch", test_arg =
 command = "cargo"
 args = ["watch", "-x", "test"]
 
+[tasks.test-godot]
+description = "Run Godot unit tests"
+script_runner = "bash"
+script = [
+  '''
+  if [ -z "$GODOT" ]; then
+    echo "Error: GODOT environment variable not set"
+    echo "Please set it to your Godot executable path:"
+    echo "  export GODOT=/path/to/godot"
+    echo "Or pass it when running:"
+    echo "  GODOT=/path/to/godot cargo make test-godot"
+    exit 1
+  fi
+  ./scripts/run_godot_tests.sh "$@"
+  '''
+]
+
 [tasks.check]
 description = "Pre-commit checks"
 script = [

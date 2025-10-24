@@ -1,0 +1,37 @@
+{
+  "dirs": ["res://tests/"],
+  "include_subdirs": false,
+  "log_level": 1,
+  "should_exit": true,
+  "should_maximize": false,
+  "inner_class": "",
+  "opacity": 100,
+  "prefix": "test_",
+  "selected": "",
+  "suffix": ".gd",
+  "tests": [],
+  "compact_mode": false,
+  "junit_xml_file": "",
+  "junit_xml_timestamp": false,
+  "double_strategy": "partial",
+  "pre_run_script": "",
+  "post_run_script": "",
+  "color_output": true,
+  "gut_on_top": true,
+  "panel_options": {
+    "font_name": "",
+    "font_size": 0,
+    "bg_color": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 1
+    },
+    "font_color": {
+      "r": 1,
+      "g": 1,
+      "b": 1,
+      "a": 1
+    }
+  }
+}

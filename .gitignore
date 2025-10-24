@@ -2,3 +2,7 @@
 /addons
 /ignore
 Botfile
+godot/addons
+*.uid
+project.godot
+.godot

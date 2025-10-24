@@ -294,14 +294,28 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 	file.store_line("extends Object")
 	file.store_line("")
 
-	var sorted_paths = all_paths.keys()
+	# Exclude Bot and BotRegistry to prevent circular dependencies
+	var excluded_files = [
+		"res://addons/godotbot/bot.gd",
+		"res://addons/godotbot/bot_registry.gd",
+		"res://bot.gd",
+		"res://bot_registry.gd"
+	]
+
+	var filtered_paths = {}
+	for require_path in all_paths.keys():
+		var file_path = all_paths[require_path]
+		if not excluded_files.has(file_path):
+			filtered_paths[require_path] = file_path
+
+	var sorted_paths = filtered_paths.keys()
 	sorted_paths.sort()
 
 	file.store_line("# Compile-time preloaded files")
 	file.store_line("const FILES = {")
 
 	for require_path in sorted_paths:
-		var file_path = all_paths[require_path]
+		var file_path = filtered_paths[require_path]
 		var escaped_path = file_path.replace("\"", "\\\"")
 		file.store_line("\t\"" + require_path + "\": preload(\"" + escaped_path + "\"),")
 
@@ -312,7 +326,7 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 	file.store_line("const FILE_PATHS = {")
 
 	for require_path in sorted_paths:
-		var file_path = all_paths[require_path]
+		var file_path = filtered_paths[require_path]
 		var escaped_path = file_path.replace("\"", "\\\"")
 		file.store_line("\t\"" + require_path + "\": \"" + escaped_path + "\",")
 
