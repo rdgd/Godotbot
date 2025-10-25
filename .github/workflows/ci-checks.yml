@@ -28,6 +28,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -74,6 +76,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -89,6 +93,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -125,6 +131,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -162,6 +170,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -179,6 +189,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -196,6 +208,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       - name: Install Godot
         run: |
