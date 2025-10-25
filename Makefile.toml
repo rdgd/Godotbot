@@ -83,6 +83,21 @@ script = [
   "cargo build --release --verbose",
 ]
 
+[tasks.ci-with-godot]
+description = "Full CI checks including Godot tests (requires GODOT env var)"
+script_runner = "bash"
+script = [
+  '''
+  cargo make ci
+  if [ -z "$GODOT" ]; then
+    echo "Skipping Godot tests: GODOT environment variable not set"
+    echo "To run Godot tests, set GODOT=/path/to/godot"
+  else
+    cargo make test-godot
+  fi
+  '''
+]
+
 [tasks.release-check]
 description = "Pre-release checks"
 install_crate = { crate_name = "cargo-audit", binary = "cargo-audit", test_arg = "--version" }
