@@ -16,6 +16,7 @@ jobs:
         with:
           fetch-depth: 2  # Need at least 2 commits to compare
           token: ${{ secrets.PAT_TOKEN }}
+          submodules: false
 
       - name: Check for version change
         id: version_check
