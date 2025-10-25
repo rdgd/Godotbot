@@ -9,10 +9,10 @@ It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
 Godobot is a small ecosystem:
 - CLI for managing Godot packages/dependencies/addons
+- Module loader for GDScript 
 - Godot GUI interface plugin for the Godotbot CLI
-- Dependency loading library for GDScript 
 
-This started off as a small hobby project for myself which I ended up spending more effort than I originally expected. This solves a big need for me and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
+I ended up spending more effort than I originally expected, but it was fun, it solves a big need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
 ## Table of Contents
 - [Installation](#installation)
@@ -349,3 +349,6 @@ Flags must appear before the command name.
 
 ## Do commit
 - `Botfile`
+
+# Contributing
+Head over to Discord
