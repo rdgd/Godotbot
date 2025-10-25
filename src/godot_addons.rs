@@ -3,8 +3,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-// Embed the unified godot plugin directory at compile time
-static GODOTBOT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot");
+// Embed the godot plugin source directory at compile time (excludes tests)
+static GODOTBOT_DIR: Dir = include_dir!("$CARGO_MANIFEST_DIR/godot/src");
 
 #[derive(Debug, Error)]
 pub enum GodotAddonsError {
@@ -74,10 +74,13 @@ fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsEr
     for file in dir.files() {
         let file_path = file.path();
 
-        // Skip git files
+        // Skip git files, .uid files, and project.godot
         if let Some(name) = file_path.file_name() {
             let name_str = name.to_string_lossy();
-            if name_str.starts_with(".git") {
+            if name_str.starts_with(".git")
+                || name_str.ends_with(".uid")
+                || name_str == "project.godot"
+            {
                 continue;
             }
         }
@@ -93,8 +96,8 @@ fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsEr
         let dir_name = subdir.path().file_name().unwrap();
         let dir_name_str = dir_name.to_string_lossy();
 
-        // Skip .git and addons directories (flatten dependencies)
-        if dir_name_str.starts_with(".git") || dir_name_str == "addons" {
+        // Skip .git, addons, and tests directories
+        if dir_name_str.starts_with(".git") || dir_name_str == "addons" || dir_name_str == "tests" {
             continue;
         }
 

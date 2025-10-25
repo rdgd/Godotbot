@@ -2,8 +2,8 @@ extends GutTest
 ## Unit tests for RegistryGenerator module
 ## Tests addon scanning, registry generation, and file watching
 
-const RegistryGenerator = preload("res://registry_generator.gd")
-const BotfileParser = preload("res://botfile_parser.gd")
+const RegistryGenerator = preload("res://src/registry_generator.gd")
+const BotfileParser = preload("res://src/botfile_parser.gd")
 
 var generator: RegistryGenerator
 var test_addon_dir: String

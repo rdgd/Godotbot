@@ -2,8 +2,8 @@ extends GutTest
 ## Unit tests for Bot module
 ## Tests file loading, registry access, and error handling
 
-const Bot = preload("res://bot.gd")
-const BotRegistry = preload("res://bot_registry.gd")
+const Bot = preload("res://src/bot.gd")
+const BotRegistry = preload("res://src/bot_registry.gd")
 
 ## Test: FILES constant is accessible
 func test_files_constant_accessible():

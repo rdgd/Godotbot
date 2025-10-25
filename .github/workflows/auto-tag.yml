@@ -103,8 +103,9 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           # Create tag with changelog as message
-          git tag -a "$TAG" -m "Release $VERSION
-
-$CHANGELOG"
+          echo "Release $VERSION" > tag_message.txt
+          echo "" >> tag_message.txt
+          echo "$CHANGELOG" >> tag_message.txt
+          git tag -a "$TAG" -F tag_message.txt
           git push origin "$TAG"
           echo "Tag $TAG created and pushed successfully"

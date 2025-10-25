@@ -178,6 +178,19 @@ fn ensure_addons_directory() -> Result<(), BotfileError> {
     Ok(())
 }
 
+fn ensure_godotbot_addon() -> Result<(), BotfileError> {
+    let addons_path_str = paths::mk_addons_path()?;
+    let godotbot_path = Path::new(&addons_path_str).join("godotbot");
+
+    if !godotbot_path.exists() {
+        crate::logger::info("Installing Godot editor plugin...");
+        crate::godot_addons::extract_addons(&addons_path_str)?;
+        crate::logger::success("Installed godotbot addon (Bot.file() API + editor UI)");
+    }
+
+    Ok(())
+}
+
 fn get_project_name(botfile_path: &str) -> Result<String, BotfileError> {
     let content =
         fs::read_to_string(botfile_path).map_err(|e| BotfileError::CouldNotReadBotfile {
@@ -771,6 +784,7 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
 
     ensure_cache_directory()?;
     ensure_addons_directory()?;
+    ensure_godotbot_addon()?;
 
     if direct_deps.is_empty() {
         crate::logger::info("No dependencies to install");

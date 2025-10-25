@@ -10,10 +10,10 @@ extends Object
 
 # Compile-time preloaded files
 const FILES = {
-	# This will be populated by the require plugin
+	# This will be populated when the plugin initializes
 }
 
 # File paths for runtime loading
 const FILE_PATHS = {
-	# This will be populated by the require plugin
+	# This will be populated when the plugin initializes
 }

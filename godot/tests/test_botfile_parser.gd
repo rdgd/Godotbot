@@ -2,7 +2,7 @@ extends GutTest
 ## Unit tests for BotfileParser module
 ## Tests INI parsing, value parsing, and path mapping
 
-const BotfileParser = preload("res://botfile_parser.gd")
+const BotfileParser = preload("res://src/botfile_parser.gd")
 
 var test_botfile_path: String
 
