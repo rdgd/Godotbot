@@ -117,6 +117,30 @@ fn parse_dependencies(content: &str) -> Vec<Package> {
     packages
 }
 
+/// Read the enable_plugins flag from [package] section. Defaults to true.
+fn should_enable_plugins(content: &str) -> bool {
+    let ini = IniFile::parse(content);
+
+    if let Some(value) = ini.get_value("package", "enable_plugins") {
+        let value_str = strip_quotes(value).to_lowercase();
+        // Parse as boolean: true, false, 1, 0
+        match value_str.as_str() {
+            "true" | "1" => true,
+            "false" | "0" => false,
+            _ => {
+                crate::logger::warning(&format!(
+                    "Invalid enable_plugins value '{}', defaulting to true",
+                    value
+                ));
+                true
+            }
+        }
+    } else {
+        // Default to true if not specified
+        true
+    }
+}
+
 fn ensure_cache_directory() -> Result<(), BotfileError> {
     let cache_path_str = paths::mk_cache_path()?;
     let cache_path = Path::new(&cache_path_str);
@@ -737,6 +761,14 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
         })?;
 
     let direct_deps = parse_dependencies(&content);
+    let enable_plugins = should_enable_plugins(&content);
+
+    if enable_plugins {
+        crate::logger::verbose("Auto-enable plugins: enabled");
+    } else {
+        crate::logger::verbose("Auto-enable plugins: disabled");
+    }
+
     ensure_cache_directory()?;
     ensure_addons_directory()?;
 
@@ -786,6 +818,18 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
                     ));
                     crate::logger::info("  Skipping this package...");
                     continue;
+                }
+
+                // Auto-enable plugin if it has plugin.cfg and enable_plugins is true
+                if enable_plugins && let Ok(Some(plugin_path)) = package.plugin_config_path() {
+                    if let Err(e) = crate::godot_project::enable_plugin(&plugin_path) {
+                        crate::logger::warning(&format!(
+                            "Failed to auto-enable plugin {}: {}",
+                            package.name, e
+                        ));
+                    } else {
+                        crate::logger::verbose(&format!("Auto-enabled plugin: {}", plugin_path));
+                    }
                 }
 
                 let dep_type = if direct_deps.iter().any(|p| p.name == package.name) {
