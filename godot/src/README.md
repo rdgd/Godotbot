@@ -1,46 +1,27 @@
 # Godotbot
 
-Complete integration for the Bot package manager in Godot. Provides both the `Bot.file()` API for loading addons and a visual editor interface for managing Botfiles and dependencies.
+Godot plugin and module loader, built to work with the Godotbot CLI tool. Load addons with the `Bot.file()` API and manage Botfiles through a visual editor.
 
 ## Features
 
-### Bot.file() API
-- **Compile-time preloading** - Zero runtime overhead with `Bot.FILES[]` const access
-- **Runtime loading** - Dictionary lookup with `Bot.file()`
-- **Dynamic loading** - ResourceLoader fallback for special cases
-- **Auto-generated registry** - Scans `res://addons/` and generates preload mappings
-- **Botfile integration** - Override auto-discovery with explicit paths
+### Module loading 
+- `Bot.file('library/name');` just like you're used to in other language ecosystems
 
 ### Editor UI
-- **Visual Botfile editor** in dedicated dock panel
-- **Auto-save** with 2s debounce
-- **File watcher** (1s polling) for external Botfile changes
-- **GitHub token management**
-- **Cross-platform** - Windows/WSL path conversion
-- **Keyboard shortcut** - Ctrl+B toggles dock visibility
+- Allows for management of Botfile visually
+- Ctrl+B toggles dock visibility
 
 ## Installation
+1. Run `bot init` in your Godot project
+2. That's it.
 
-### Recommended
-1. Install the Bot CLI: https://github.com/rdgd/bot
-2. Run `bot init` in your Godot project
-3. Enable "Godotbot" plugin in Project Settings → Plugins
+## Module loader API
 
-### Manual
-1. Copy `addons/godotbot/` to your Godot project
-2. Enable "Godotbot" plugin in Project Settings → Plugins
-3. Install Bot CLI separately
-
-## Bot.file() API Usage
-
-*Given the following project structure...*
+Given this example project structure:
 ```
 res://
 addons/
   godotbot/
-    bot.gd
-    bot_registry.gd  # Auto-generated
-    plugin/...
   mylib/
     Botfile
     src/
@@ -53,29 +34,22 @@ src/
   my-module.gd
 ```
 
-You can load files like this:
-
+Here's how you can load library and project files:
 ```gdscript
-# Compile time load, no runtime overhead
-const MyLib = Bot.FILES["mylib"]           # addons/mylib/src/main.gd
+# Runtime lookup
+# Preloaded at compile time, so still very fast; hashmap lookup.
+# Recommended approach
+var Core = Bot.file("mylib/core")
 
-# Runtime hash-map lookup (preloaded reference)
-var Core = Bot.file("mylib/core")          # addons/mylib/src/core.gd
+# Compile-time (zero runtime overhead)
+# If you want to geek on maximum efficiency
+const MyLib = Bot.FILES["mylib"]
 
-# Force dynamic load via ResourceLoader
-var Player = Bot.file("mylib/player", true) # addons/mylib/scenes/player.tscn
+# Dynamic runtime loading via ResourceLoader
+var Player = Bot.file("mylib/player", true)
 
-# You can look up your own project files too
-var MyMod = Bot.file("my-module")           # src/my-module.gd
-```
-
-### Utility Methods
-
-```gdscript
-Bot.list_files() -> Array            # All registered file paths
-Bot.has_file(path) -> bool           # Check if file exists
-Bot.get_file_path(path) -> String    # Get filesystem path
-Bot.list_addon_files(name) -> Array  # Files for specific addon
+# Files from your project, too
+var MyMod = Bot.file("my-module")
 ```
 
 ## Path Resolution
@@ -108,7 +82,7 @@ Supported preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `.sha
 
 ## Botfile Integration
 
-Override auto-discovery by creating a `Botfile` in your addon root:
+Override auto-discovery by creating a `Botfile` in your addon root, and specifying `paths = [...]` in the `[package]` section:
 
 ```ini
 [package]
@@ -133,8 +107,6 @@ This generates file paths:
 
 Path keys are derived from filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
 
-See [BOTFILE_SPEC.md](BOTFILE_SPEC.md) for complete Botfile documentation.
-
 ## Editor UI Commands
 
 | Command | Function | Requires Botfile |
@@ -145,92 +117,3 @@ See [BOTFILE_SPEC.md](BOTFILE_SPEC.md) for complete Botfile documentation.
 | add | Add dependency via CLI | Yes |
 | config | Set/get GitHub token | No |
 
-## How It Works
-
-### Registry Generation
-
-The plugin scans `res://addons/` on startup and generates `bot_registry.gd`, which contains:
-- `FILES`: Dictionary of preloaded resources
-- `FILE_PATHS`: Dictionary of filesystem paths
-
-The registry regenerates automatically when addons change (checked every 2s via hash comparison).
-
-**Performance:**
-- Compile-time usage (`const name = Bot.FILES['lib']`) has zero runtime overhead
-- Runtime usage (`var name = Bot.file('lib')`) performs a dictionary lookup
-- Dynamic loading (`var name = Bot.file('lib', true)`) calls `ResourceLoader.load()`
-
-### File Watching
-
-- **Registry watcher**: 2s timer checks addon directory hash for changes
-- **Botfile watcher**: 1s timer checks Botfile modification time
-- **Auto-save**: Debounced 2s after last edit
-
-## Architecture
-
-### godotbot.gd
-Plugin entry point. Handles:
-- Registry generator initialization
-- Dock registration in DOCK_SLOT_LEFT_UL
-- Ctrl+B keyboard shortcut
-- Dock visibility toggle
-- Plugin lifecycle
-
-### registry_generator.gd
-Registry generation system. Handles:
-- Scanning `res://addons/` for all addons
-- Botfile parsing for explicit paths
-- Auto-discovery of entry points
-- Generating `bot_registry.gd` with preloaded mappings
-- Filesystem change monitoring
-
-### bot.gd
-Public API for loading files:
-- `Bot.file(path, dynamic)` - Load file by path
-- `Bot.FILES` - Direct const access to registry
-- `Bot.list_files()`, `Bot.has_file()`, etc.
-
-### bot_dock.gd
-Main dock UI controller:
-- Auto-save with 2s debounce
-- File watcher with 1s polling
-- Bot executable discovery (Windows + PATH + WSL fallback)
-- GitHub token management via `bot config`
-
-### bot_dock.tscn
-UI scene with panels:
-- NoBotfilePanel: Init button when no Botfile
-- BotfilePanel: Package metadata + dependencies editor
-- ActionsPanel: Save/Install/Refresh/Clean buttons
-- ConfigPanel: GitHub token management
-
-## Windows/WSL Support
-
-Windows execution order:
-1. Search for bot.exe in:
-   - `%USERPROFILE%\.local\bin\bot.exe`
-   - `%LOCALAPPDATA%\Programs\bot\bot.exe`
-   - `C:\Program Files\bot\bot.exe`
-2. Run `where bot.exe` to check PATH
-3. If native fails, convert path and execute via WSL
-
-Path conversion: `C:\Users\foo\project` → `/mnt/c/Users/foo/project`
-
-## Error Handling
-
-- Bot binary not found: Error logged, plugin continues
-- Botfile deleted: UI reverts to init panel
-- Botfile externally modified: Auto-reloads with indicator
-- Save failure: Shows red error indicator
-- Command failures: Logged to Godot console with exit codes
-- Missing addon entry points: Warning logged, addon skipped
-- Ambiguous file extensions: Helpful error with suggestions
-
-## Development Notes
-
-- File watcher uses modification time comparison (not file system events)
-- Auto-save timer restarts on every edit (debounce pattern)
-- Dependency value edits tracked via metadata on LineEdit nodes
-- Clean button runs `bot clean` - clears cache, not dependencies
-- Token stored in bot's config, not in plugin or Botfile
-- Registry generation happens on plugin load and on detected changes

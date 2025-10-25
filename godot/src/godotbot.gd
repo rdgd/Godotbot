@@ -1,18 +1,14 @@
 @tool
 extends EditorPlugin
-## Godotbot plugin entry point
-## Combines Bot file loading system and editor UI dock panel
-## - Bot.file() API for loading addon files with compile-time preloading
-## - Registry auto-generation from res://addons/
-## - Editor dock panel for managing Botfiles and dependencies
-## - Ctrl+B toggles dock visibility
 
 const RegistryGenerator = preload("res://addons/godotbot/registry_generator.gd")
+const scene = preload("res://addons/godotbot/bot_dock.tscn")
 
+var botfile_path: String = ProjectSettings.globalize_path("res://Botfile")
 var dock_instance
 var registry_generator: RegistryGenerator
-var botfile_path: String
-var shortcut: Shortcut
+var shortcut: Shortcut = Shortcut.new()
+var input_event = InputEventKey.new()
 var dock_visible: bool = true
 
 func _enter_tree() -> void:
@@ -21,7 +17,6 @@ func _enter_tree() -> void:
 	registry_generator.initialize(self)
 
 	# Initialize editor UI dock
-	var scene = preload("res://addons/godotbot/bot_dock.tscn")
 	if scene == null:
 		push_error("Godotbot: Failed to load bot_dock.tscn")
 		return
@@ -32,18 +27,15 @@ func _enter_tree() -> void:
 		return
 
 	add_control_to_dock(DOCK_SLOT_LEFT_BL, dock_instance)
-	botfile_path = ProjectSettings.globalize_path("res://Botfile")
 
 	if dock_instance.has_method("initialize"):
 		dock_instance.initialize(self)
 
-	shortcut = Shortcut.new()
-	var input_event = InputEventKey.new()
 	input_event.keycode = KEY_B
 	input_event.ctrl_pressed = true
 	shortcut.events = [input_event]
 
-	print("Godotbot: Ready! (Bot.file() API + Editor UI)")
+	print("Godotbot: Initialized.")
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and shortcut and shortcut.matches_event(event) and event.is_pressed() and not event.is_echo():
