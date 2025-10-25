@@ -294,14 +294,28 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 	file.store_line("extends Object")
 	file.store_line("")
 
-	var sorted_paths = all_paths.keys()
+	# Exclude Bot and BotRegistry to prevent circular dependencies
+	var excluded_files = [
+		"res://addons/godotbot/bot.gd",
+		"res://addons/godotbot/bot_registry.gd",
+		"res://bot.gd",
+		"res://bot_registry.gd"
+	]
+
+	var filtered_paths = {}
+	for require_path in all_paths.keys():
+		var file_path = all_paths[require_path]
+		if not excluded_files.has(file_path):
+			filtered_paths[require_path] = file_path
+
+	var sorted_paths = filtered_paths.keys()
 	sorted_paths.sort()
 
 	file.store_line("# Compile-time preloaded files")
 	file.store_line("const FILES = {")
 
 	for require_path in sorted_paths:
-		var file_path = all_paths[require_path]
+		var file_path = filtered_paths[require_path]
 		var escaped_path = file_path.replace("\"", "\\\"")
 		file.store_line("\t\"" + require_path + "\": preload(\"" + escaped_path + "\"),")
 
@@ -312,7 +326,7 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 	file.store_line("const FILE_PATHS = {")
 
 	for require_path in sorted_paths:
-		var file_path = all_paths[require_path]
+		var file_path = filtered_paths[require_path]
 		var escaped_path = file_path.replace("\"", "\\\"")
 		file.store_line("\t\"" + require_path + "\": \"" + escaped_path + "\",")
 
@@ -321,4 +335,24 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 
 	if trigger_scan and Engine.is_editor_hint() and plugin:
 		plugin.get_editor_interface().get_resource_filesystem().scan()
+		_validate_bot_file_calls()
+
+func _validate_bot_file_calls() -> void:
+	const BotValidator = preload("bot_validator.gd")
+
+	var all_errors = BotValidator.validate_directory("res://")
+
+	if all_errors.size() == 0:
+		return
+
+	var error_count = 0
+	for script_path in all_errors.keys():
+		var errors = all_errors[script_path]
+		for error in errors:
+			error_count += 1
+			push_error("Bot validation: %s:%d - %s" % [script_path, error.line, error.message])
+			if error.suggestions.size() > 0:
+				push_error("  Did you mean: %s" % ", ".join(error.suggestions))
+
+	push_warning("Bot validation: Found %d invalid Bot.file() call(s) in %d file(s)" % [error_count, all_errors.size()])
 

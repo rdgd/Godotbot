@@ -190,6 +190,27 @@ jobs:
         run: cargo outdated --exit-code 1
         continue-on-error: true
 
+  godot-tests:
+    name: Godot Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Godot
+        run: |
+          GODOT_VERSION="4.5.1"
+          GODOT_DOWNLOAD_URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+
+          wget -q "$GODOT_DOWNLOAD_URL" -O /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp
+          chmod +x /tmp/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+
+          echo "GODOT=/tmp/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> $GITHUB_ENV
+
+      - name: Run Godot tests
+        run: ./scripts/run_godot_tests.sh
+
   # Summary job that runs after all checks
   ci-success:
     name: CI Success
@@ -200,6 +221,7 @@ jobs:
       - clippy
       - build
       - security-audit
+      - godot-tests
     runs-on: ubuntu-latest
     steps:
       - name: Check all jobs
@@ -208,7 +230,8 @@ jobs:
              [ "${{ needs.fmt.result }}" != "success" ] || \
              [ "${{ needs.clippy.result }}" != "success" ] || \
              [ "${{ needs.build.result }}" != "success" ] || \
-             [ "${{ needs.security-audit.result }}" != "success" ]; then
+             [ "${{ needs.security-audit.result }}" != "success" ] || \
+             [ "${{ needs.godot-tests.result }}" != "success" ]; then
             echo "One or more CI jobs failed"
             exit 1
           fi

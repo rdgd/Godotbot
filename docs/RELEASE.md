@@ -4,5 +4,6 @@
   `cargo make bump-ver minor   # or m`
   `cargo make bump-ver major   # or M`
 2. Write about your change in CHANGELOG.md
-3. Commit - post-commit hook will detect that you are intending to release, and tag for you.
-5. Push --tags - GH action will attempt a release build.
+3. Commit and create a PR to develop
+4. Merge develop to master - GitHub Actions will automatically create the tag
+5. Release build will run automatically when the tag is created

@@ -43,8 +43,7 @@ impl IniFile {
             if trimmed.starts_with('[') && trimmed.ends_with(']') {
                 current_section = trimmed[1..trimmed.len() - 1].to_string();
                 ini.ensure_section(&current_section);
-            } else if !current_section.is_empty()
-                && trimmed.contains('=')
+            } else if trimmed.contains('=')
                 && let Some(equals_pos) = trimmed.find('=')
             {
                 let key = trimmed[..equals_pos].trim().to_string();
@@ -95,7 +94,20 @@ impl IniFile {
 
 impl fmt::Display for IniFile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // First output root properties (from the "" section) without a section header
+        if let Some(root_section) = self.sections.get("") {
+            for (key, value) in root_section.iter_ordered() {
+                writeln!(f, "{}={}", key, value)?;
+            }
+            writeln!(f)?;
+        }
+
+        // Then output all other sections
         for section_name in &self.section_order {
+            if section_name.is_empty() {
+                continue; // Skip root section, already handled
+            }
+
             writeln!(f, "[{}]", section_name)?;
 
             if let Some(section) = self.sections.get(section_name) {

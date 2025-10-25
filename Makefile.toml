@@ -21,7 +21,7 @@ script = [
 description = "Install git hooks"
 script = [
   "git config core.hooksPath .githooks",
-  "chmod +x .githooks/*",
+  "chmod +x .githooks/pre-commit",
 ]
 
 [tasks.test]
@@ -48,6 +48,23 @@ install_crate = { crate_name = "cargo-watch", binary = "cargo-watch", test_arg =
 command = "cargo"
 args = ["watch", "-x", "test"]
 
+[tasks.test-godot]
+description = "Run Godot unit tests"
+script_runner = "bash"
+script = [
+  '''
+  if [ -z "$GODOT" ]; then
+    echo "Error: GODOT environment variable not set"
+    echo "Please set it to your Godot executable path:"
+    echo "  export GODOT=/path/to/godot"
+    echo "Or pass it when running:"
+    echo "  GODOT=/path/to/godot cargo make test-godot"
+    exit 1
+  fi
+  ./scripts/run_godot_tests.sh "$@"
+  '''
+]
+
 [tasks.check]
 description = "Pre-commit checks"
 script = [
@@ -64,6 +81,21 @@ script = [
   "cargo test --bins --verbose",
   "cargo test --test '*' --verbose",
   "cargo build --release --verbose",
+]
+
+[tasks.ci-with-godot]
+description = "Full CI checks including Godot tests (requires GODOT env var)"
+script_runner = "bash"
+script = [
+  '''
+  cargo make ci
+  if [ -z "$GODOT" ]; then
+    echo "Skipping Godot tests: GODOT environment variable not set"
+    echo "To run Godot tests, set GODOT=/path/to/godot"
+  else
+    cargo make test-godot
+  fi
+  '''
 ]
 
 [tasks.release-check]

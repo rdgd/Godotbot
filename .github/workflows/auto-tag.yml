@@ -1,0 +1,110 @@
+name: Auto Tag on Version Bump
+
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  create-tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          fetch-depth: 2  # Need at least 2 commits to compare
+
+      - name: Check for version change
+        id: version_check
+        run: |
+          # Get the version from the current commit
+          CURRENT_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
+
+          # Get the version from the previous commit
+          git checkout HEAD~1
+          PREVIOUS_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
+          git checkout -
+
+          echo "Current version: $CURRENT_VERSION"
+          echo "Previous version: $PREVIOUS_VERSION"
+
+          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]; then
+            echo "Version changed from $PREVIOUS_VERSION to $CURRENT_VERSION"
+            echo "changed=true" >> $GITHUB_OUTPUT
+            echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
+            echo "tag=v$CURRENT_VERSION" >> $GITHUB_OUTPUT
+          else
+            echo "No version change detected"
+            echo "changed=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Check if tag already exists
+        if: steps.version_check.outputs.changed == 'true'
+        id: tag_check
+        run: |
+          TAG="${{ steps.version_check.outputs.tag }}"
+          if git rev-parse "$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists"
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "Tag $TAG does not exist"
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Extract changelog for version
+        if: steps.version_check.outputs.changed == 'true' && steps.tag_check.outputs.exists == 'false'
+        id: changelog
+        run: |
+          VERSION="${{ steps.version_check.outputs.version }}"
+
+          # Extract the changelog section for this version
+          CHANGELOG=$(awk -v ver="$VERSION" '
+            BEGIN { in_section=0; found=0 }
+            /^## \[/ {
+              if (in_section) exit
+              if ($0 ~ "\\[" ver "\\]") {
+                in_section=1
+                found=1
+                next
+              }
+            }
+            in_section && /^## / { exit }
+            in_section && /^\[.*\]:/ { exit }
+            in_section {
+              if (length($0) > 0 || prev_was_content) {
+                print
+                if (length($0) > 0) prev_was_content=1
+                else prev_was_content=0
+              }
+            }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md | sed -e :a -e '/^\n*$/{$d;N;ba;}')
+
+          if [ $? -eq 0 ] && [ -n "$CHANGELOG" ]; then
+            echo "changelog<<EOF" >> $GITHUB_OUTPUT
+            echo "$CHANGELOG" >> $GITHUB_OUTPUT
+            echo "EOF" >> $GITHUB_OUTPUT
+            echo "Found changelog for version $VERSION"
+          else
+            echo "changelog=Release $VERSION" >> $GITHUB_OUTPUT
+            echo "Warning: No changelog entry found for version $VERSION"
+          fi
+
+      - name: Create and push tag
+        if: steps.version_check.outputs.changed == 'true' && steps.tag_check.outputs.exists == 'false'
+        run: |
+          TAG="${{ steps.version_check.outputs.tag }}"
+          VERSION="${{ steps.version_check.outputs.version }}"
+          CHANGELOG="${{ steps.changelog.outputs.changelog }}"
+
+          echo "Creating tag: $TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Create tag with changelog as message
+          git tag -a "$TAG" -m "Release $VERSION
+
+$CHANGELOG"
+          git push origin "$TAG"
+          echo "Tag $TAG created and pushed successfully"

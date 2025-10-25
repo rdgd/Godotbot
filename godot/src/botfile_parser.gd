@@ -102,12 +102,14 @@ static func get_paths(botfile_data: Dictionary) -> Array:
 static func build_path_mapping(paths: Array, base_dir: String) -> Dictionary:
 	var mapping = {}
 	for path_str in paths:
-		if path_str is String and not path_str.is_empty():
-			var filename = path_str.get_file()
-			var basename = filename.get_basename()
-			var full_path = base_dir.path_join(path_str)
-			if mapping.has(basename):
-				push_warning("BotfileParser: Duplicate path mapping for '" + basename + "' in paths array")
-			mapping[basename] = full_path
+		if path_str is String:
+			var trimmed = path_str.strip_edges()
+			if not trimmed.is_empty():
+				var filename = trimmed.get_file()
+				var basename = filename.get_basename()
+				var full_path = base_dir.path_join(trimmed)
+				if mapping.has(basename):
+					push_warning("BotfileParser: Duplicate path mapping for '" + basename + "' in paths array")
+				mapping[basename] = full_path
 	return mapping
 
