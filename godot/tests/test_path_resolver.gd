@@ -2,7 +2,7 @@ extends GutTest
 ## Unit tests for PathResolver module
 ## Tests extension fallback, directory index detection, and path scanning
 
-const PathResolver = preload("res://path_resolver.gd")
+const PathResolver = preload("res://src/path_resolver.gd")
 
 var test_dir: String
 var dir_access: DirAccess
