@@ -23,7 +23,6 @@ var botfile_existed: bool = false
 @onready var path_edit = $MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/AddPathContainer/PathEdit
 @onready var add_path_btn = $MainScroll/StatusContainer/BotfilePanel/BotfileContainer/PackageSection/PathsSection/AddPathContainer/AddPathBtn
 @onready var deps_list = $MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection/DepsScroll/DepsList
-@onready var dep_name_edit = $MainScroll/StatusContainer/BotfilePanel/BotfileContainer/DepsSection/AddDepContainer/DepNameEdit
 @onready var init_botfile_btn = $MainScroll/StatusContainer/NoBotfilePanel/NoBotfileContainer/InitButtonContainer/InitBotfileBtn
 @onready var save_btn = $MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid/SaveBtn
 @onready var install_btn = $MainScroll/StatusContainer/ActionsPanel/ActionsContainer/QuickActionsGrid/InstallBtn
@@ -113,7 +112,7 @@ func load_botfile():
 		push_error("Godotbot: Failed to open Botfile at: " + botfile_path)
 
 ## Parse TOML-like Botfile format
-## Handles [package] and [deps] sections with JSON array support for paths
+## Handles [package] and [deps] sections with JSON array/object support
 ## @param content: Raw Botfile text content to parse
 func parse_botfile(content: String):
 	botfile_data = {"package": {}, "deps": {}}
@@ -131,10 +130,14 @@ func parse_botfile(content: String):
 				var value_str = parts[1].strip_edges()
 				var value
 
-				if value_str.begins_with("["):
+				# Handle JSON arrays or objects (new bracket notation for local deps)
+				if value_str.begins_with("[") or value_str.begins_with("{"):
 					var json = JSON.new()
 					var error = json.parse(value_str)
-					value = json.get_data() if error == OK else []
+					if error == OK:
+						value = json.get_data()
+					else:
+						value = value_str.trim_prefix('"').trim_suffix('"')
 				else:
 					value = value_str.trim_prefix('"').trim_suffix('"')
 
@@ -164,20 +167,40 @@ func update_ui():
 		for dep_name in botfile_data["deps"]:
 			add_dep_ui(dep_name, botfile_data["deps"][dep_name])
 
-func add_dep_ui(dep_name: String, dep_value: String):
+func add_dep_ui(dep_name: String, dep_value):
 	var hbox = HBoxContainer.new()
 
+	# Determine if this is a local or GitHub dependency
+	var is_local = false
+	var display_text = ""
+
+	if dep_value is Dictionary and dep_value.has("path"):
+		is_local = true
+		display_text = "Local: " + str(dep_value["path"])
+	else:
+		display_text = str(dep_value)
+
+	# Package type indicator
+	var type_label = Label.new()
+	type_label.text = "[Local]" if is_local else "[GitHub]"
+	type_label.custom_minimum_size.x = 70
+	type_label.modulate = Color(0.6, 0.8, 1.0) if is_local else Color(0.8, 1.0, 0.6)
+	hbox.add_child(type_label)
+
 	var name_label = Label.new()
-	name_label.text = dep_name + ":"
-	name_label.custom_minimum_size.x = 100
+	name_label.text = dep_name
+	name_label.custom_minimum_size.x = 150
 	hbox.add_child(name_label)
 
-	var value_edit = LineEdit.new()
-	value_edit.text = dep_value
-	value_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	value_edit.set_meta("dep_name", dep_name)
-	value_edit.text_changed.connect(_on_botfile_changed)
-	hbox.add_child(value_edit)
+	var value_label = Label.new()
+	value_label.text = display_text
+	value_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox.add_child(value_label)
+
+	var edit_btn = Button.new()
+	edit_btn.text = "Edit"
+	edit_btn.pressed.connect(_on_edit_dep.bind(dep_name, dep_value, hbox))
+	hbox.add_child(edit_btn)
 
 	var remove_btn = Button.new()
 	remove_btn.text = "×"
@@ -186,11 +209,197 @@ func add_dep_ui(dep_name: String, dep_value: String):
 
 	deps_list.add_child(hbox)
 
+func _on_edit_dep(dep_name: String, dep_value, container: HBoxContainer):
+	_show_dependency_dialog(dep_name, dep_value, container)
+
 func _on_remove_dep(dep_name: String, container: HBoxContainer):
 	if botfile_data.has("deps") and botfile_data["deps"].has(dep_name):
 		botfile_data["deps"].erase(dep_name)
 	container.queue_free()
 	_on_botfile_changed()
+
+## Show dialog for adding or editing a dependency
+## @param existing_name: Name of existing dep (empty for new)
+## @param existing_value: Value of existing dep (null for new)
+## @param existing_container: UI container to update (null for new)
+func _show_dependency_dialog(existing_name: String = "", existing_value = null, existing_container: HBoxContainer = null):
+	var dialog = AcceptDialog.new()
+	dialog.title = "Edit Dependency" if existing_name != "" else "Add Dependency"
+	dialog.min_size = Vector2(500, 250)
+
+	var vbox = VBoxContainer.new()
+	vbox.custom_minimum_size = Vector2(450, 200)
+
+	# Package type selection
+	var type_hbox = HBoxContainer.new()
+	var type_label = Label.new()
+	type_label.text = "Package Type:"
+	type_label.custom_minimum_size.x = 120
+	type_hbox.add_child(type_label)
+
+	var type_option = OptionButton.new()
+	type_option.add_item("GitHub", 0)
+	type_option.add_item("Local", 1)
+	type_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	type_hbox.add_child(type_option)
+	vbox.add_child(type_hbox)
+
+	# GitHub-specific fields container
+	var github_container = VBoxContainer.new()
+
+	# Repository field (this becomes the key for GitHub packages)
+	var repo_hbox = HBoxContainer.new()
+	var repo_label = Label.new()
+	repo_label.text = "Repository:"
+	repo_label.custom_minimum_size.x = 120
+	repo_hbox.add_child(repo_label)
+
+	var repo_input = LineEdit.new()
+	repo_input.placeholder_text = "author/repository"
+	repo_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	repo_hbox.add_child(repo_input)
+	github_container.add_child(repo_hbox)
+
+	# Version field
+	var version_hbox = HBoxContainer.new()
+	var version_label = Label.new()
+	version_label.text = "Version:"
+	version_label.custom_minimum_size.x = 120
+	version_hbox.add_child(version_label)
+
+	var version_input = LineEdit.new()
+	version_input.placeholder_text = "v1.0.0"
+	version_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	version_hbox.add_child(version_input)
+	github_container.add_child(version_hbox)
+
+	vbox.add_child(github_container)
+
+	# Local-specific fields container
+	var local_container = VBoxContainer.new()
+	local_container.visible = false
+
+	# Name field (only for local packages - this becomes the key)
+	var name_hbox = HBoxContainer.new()
+	var name_label = Label.new()
+	name_label.text = "Name:"
+	name_label.custom_minimum_size.x = 120
+	name_hbox.add_child(name_label)
+
+	var name_input = LineEdit.new()
+	name_input.placeholder_text = "my-addon"
+	name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_hbox.add_child(name_input)
+	local_container.add_child(name_hbox)
+
+	# Path field
+	var path_hbox = HBoxContainer.new()
+	var path_label = Label.new()
+	path_label.text = "Path:"
+	path_label.custom_minimum_size.x = 120
+	path_hbox.add_child(path_label)
+
+	var path_input = LineEdit.new()
+	path_input.placeholder_text = "../path/to/addon"
+	path_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	path_hbox.add_child(path_input)
+
+	var browse_btn = Button.new()
+	browse_btn.text = "Browse..."
+	path_hbox.add_child(browse_btn)
+
+	local_container.add_child(path_hbox)
+	vbox.add_child(local_container)
+
+	# Set initial values for editing
+	if existing_value != null:
+		if existing_value is Dictionary and existing_value.has("path"):
+			# Local package
+			type_option.selected = 1
+			name_input.text = existing_name
+			path_input.text = str(existing_value["path"])
+			github_container.visible = false
+			local_container.visible = true
+			if existing_name != "":
+				name_input.editable = false  # Don't allow renaming existing deps
+		else:
+			# GitHub package
+			type_option.selected = 0
+			repo_input.text = existing_name  # The key IS the repository
+			version_input.text = str(existing_value)
+			if existing_name != "":
+				repo_input.editable = false  # Don't allow changing repository
+
+	# Handle type change
+	var update_visibility = func():
+		var is_local = type_option.selected == 1
+		github_container.visible = not is_local
+		local_container.visible = is_local
+
+	type_option.item_selected.connect(func(_idx): update_visibility.call())
+
+	# Browse button for local path
+	browse_btn.pressed.connect(func():
+		var file_dialog = FileDialog.new()
+		file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+		file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		file_dialog.dir_selected.connect(func(dir: String):
+			var project_path = ProjectSettings.globalize_path("res://")
+			var relative_path = dir.replace(project_path, "").trim_prefix("/")
+			if not relative_path.begins_with(".."):
+				relative_path = "./" + relative_path
+			path_input.text = relative_path
+		)
+		dialog.add_child(file_dialog)
+		file_dialog.popup_centered(Vector2(800, 600))
+	)
+
+	dialog.add_child(vbox)
+	plugin_instance.get_editor_interface().get_base_control().add_child(dialog)
+
+	dialog.confirmed.connect(func():
+		if not botfile_data.has("deps"):
+			botfile_data["deps"] = {}
+
+		if type_option.selected == 1:  # Local
+			var name_val = name_input.text.strip_edges()
+			var path_val = path_input.text.strip_edges()
+
+			if name_val == "":
+				push_warning("Godotbot: Name cannot be empty")
+				return
+			if path_val == "":
+				push_warning("Godotbot: Path cannot be empty")
+				return
+
+			botfile_data["deps"][name_val] = {"path": path_val}
+		else:  # GitHub
+			var repo_val = repo_input.text.strip_edges()
+			var version_val = version_input.text.strip_edges()
+
+			if repo_val == "":
+				push_warning("Godotbot: Repository cannot be empty")
+				return
+			if version_val == "":
+				push_warning("Godotbot: Version cannot be empty")
+				return
+
+			# For GitHub, use bot add command if it's a new dependency
+			if existing_name == "":
+				_run_bot_add(repo_val, version_val)
+				return
+			else:
+				# For editing existing GitHub deps, update the version
+				botfile_data["deps"][repo_val] = version_val
+
+		# Update UI from modified botfile_data
+		if existing_container != null:
+			existing_container.queue_free()
+		update_ui()  # Update from in-memory data, don't reload from disk
+		_on_botfile_changed()  # Trigger auto-save
+	)
+
+	dialog.popup_centered()
 
 func add_path_ui(path_value: String):
 	var hbox = HBoxContainer.new()
@@ -234,17 +443,8 @@ func _on_add_path_pressed():
 			_on_botfile_changed()
 
 func _on_add_dep_pressed():
-	var dep_input = dep_name_edit.text.strip_edges()
-	if dep_input != "":
-		var parts = dep_input.split(" ")
-		if parts.size() >= 2:
-			_run_bot_add(parts[0], parts[1])
-		else:
-			if not botfile_data.has("deps"):
-				botfile_data["deps"] = {}
-			botfile_data["deps"][dep_input] = ""
-			add_dep_ui(dep_input, "")
-		dep_name_edit.text = ""
+	# Open the dependency dialog for adding a new dependency
+	_show_dependency_dialog()
 
 func _run_bot_add(repo: String, version: String):
 	var result = execute_bot_command("add " + repo + " " + version)
@@ -276,18 +476,8 @@ func _perform_save():
 	elif botfile_data["package"].has("entrypoint"):
 		botfile_data["package"].erase("entrypoint")
 
-	if not botfile_data.has("deps"):
-		botfile_data["deps"] = {}
-
-	botfile_data["deps"].clear()
-	for child in deps_list.get_children():
-		if child is HBoxContainer:
-			var name_label = child.get_child(0)
-			var value_edit = child.get_child(1)
-			if name_label and value_edit and value_edit is LineEdit:
-				var dep_name = name_label.text.trim_suffix(":")
-				var dep_value = value_edit.text.strip_edges()
-				botfile_data["deps"][dep_name] = dep_value
+	# Dependencies are now managed directly in botfile_data via the dialog
+	# No need to rebuild from UI since deps are no longer editable inline
 
 	var content = generate_botfile_content()
 	var file = FileAccess.open(botfile_path, FileAccess.WRITE)
@@ -366,7 +556,11 @@ func generate_botfile_content() -> String:
 	if botfile_data.has("deps"):
 		for key in botfile_data["deps"]:
 			var value = botfile_data["deps"][key]
-			content += key + ' = "' + value + '"\n'
+			# Use bracket notation for local dependencies
+			if value is Dictionary:
+				content += key + ' = ' + JSON.stringify(value) + '\n'
+			else:
+				content += key + ' = "' + str(value) + '"\n'
 
 	return content
 

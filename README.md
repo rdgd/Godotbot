@@ -1,7 +1,7 @@
-# Godotbot
-
+# ![Godotbot Icon](icon.png) Godotbot 
 [![Build Status](https://github.com/rdgd/godotbot/workflows/Release/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/release.yml)
 [![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/ci.yml)
+
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
 GDScript has been missing ergonomic tools for package management and module importing, until now! 
@@ -9,10 +9,10 @@ It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
 Godobot is a small ecosystem:
 - CLI for managing Godot packages/dependencies/addons
+- Module loader for GDScript 
 - Godot GUI interface plugin for the Godotbot CLI
-- Dependency loading library for GDScript 
 
-This started off as a small hobby project for myself which I ended up spending more effort than I originally expected. This solves a big need for me and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
+I ended up spending more effort than I originally expected, but it was fun, it solves a big need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
 ## Table of Contents
 - [Installation](#installation)
@@ -41,9 +41,9 @@ This started off as a small hobby project for myself which I ended up spending m
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.0.24/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.25/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.0.24/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.25/bot-macos-amd64
 
 # Install
 chmod +x bot-*
@@ -86,12 +86,12 @@ enable_plugins = false # Not required. Packages which represent Godot editor plu
 [deps]
 dialogic-godot/dialogic = "v2.0" # Github-username/repo-name = valid-tag
 ramokz/phantom-camera = "v0.7.0"
-path:../my-local-addon = "local"
+my-addon = { "path": "../my-local-addon" }
 ```
 
 **Package Sources:**
 - GitHub: `author/project = "version"`
-- Local path: `path:../relative/path = "any-version"`
+- Local path: `name = { "path": "../relative/path" }`
 
 **Package Settings:**
 - `enable_plugins` - Automatically enable plugins in `project.godot` (default: `true`)
@@ -349,3 +349,6 @@ Flags must appear before the command name.
 
 ## Do commit
 - `Botfile`
+
+# Contributing
+Head over to Discord

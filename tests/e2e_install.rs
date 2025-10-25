@@ -48,7 +48,7 @@ name = "test-project"
 version = "0.1.0"
 
 [deps]
-path:{} = "local"
+local-addon = {{ "path": "{}" }}
 "#,
         local_addon.display()
     );
@@ -75,8 +75,8 @@ name = "test-project"
 version = "0.1.0"
 
 [deps]
-path:{} = "local"
-path:{} = "local"
+addon1 = {{ "path": "{}" }}
+addon2 = {{ "path": "{}" }}
 "#,
         addon1.display(),
         addon2.display()
@@ -104,7 +104,7 @@ name = "test-project"
 version = "0.1.0"
 
 [deps]
-path:{} = "local"
+test-addon = {{ "path": "{}" }}
 "#,
         local_addon_dir.display()
     );
@@ -158,7 +158,7 @@ name = "test-project"
 version = "0.1.0"
 
 [deps]
-path:{} = "local"
+test-addon = {{ "path": "{}" }}
 "#,
         local_addon.display()
     );

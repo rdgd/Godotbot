@@ -105,8 +105,14 @@ fn parse_dependencies(content: &str) -> Vec<Package> {
 
     if let Some(deps_section) = ini.get_section("deps") {
         for (key, value) in deps_section.iter_ordered() {
-            let version = strip_quotes(value);
-            let line = format!("{} = \"{}\"", key, version);
+            // Check if value is a JSON object - if so, use it as-is
+            let line = if value.trim().starts_with('{') {
+                format!("{} = {}", key, value.trim())
+            } else {
+                // Otherwise treat as quoted string
+                let version = strip_quotes(value);
+                format!("{} = \"{}\"", key, version)
+            };
             match Package::from_str(&line) {
                 Ok(pkg) => packages.push(pkg),
                 Err(e) => crate::logger::warning(&format!("Skipping invalid dependency: {}", e)),
@@ -1060,11 +1066,15 @@ mod tests {
 
     #[test]
     fn test_parse_dependencies_with_local_paths() {
-        let content = "[package]\nname = \"test\"\n\n[deps]\npath:../local = \"local\"\n";
+        let content =
+            "[package]\nname = \"test\"\n\n[deps]\nmy-addon = { \"path\": \"../local\" }\n";
         let packages = parse_dependencies(content);
         assert_eq!(packages.len(), 1);
+        assert_eq!(packages[0].name, "my-addon");
         match &packages[0].source {
-            crate::package::PackageSource::Local { .. } => {}
+            crate::package::PackageSource::Local { path } => {
+                assert_eq!(path, "../local");
+            }
             _ => panic!("Expected local package source"),
         }
     }

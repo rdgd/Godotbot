@@ -57,7 +57,7 @@ pub enum Commands {
 
     /// Add a dependency (e.g., bot add author/project v1.0.0)
     Add {
-        /// Package name (author/project or path:../local-addon)
+        /// Package name (author/project for GitHub packages)
         package: String,
         /// Version (e.g., v1.0.0)
         version: String,
