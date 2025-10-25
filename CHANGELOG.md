@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.23] - 2025-10-25
+
+### Added
+
+### Changed
+
+### Fixed
+ci/cd workflow whereby a tag added by gha triggers release
+### Removed
+
 ## [0.0.22] - 2025-10-25
 
 ### Added
@@ -132,7 +142,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.22...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.23...HEAD
+[0.0.23]: https://github.com/rdgd/bot/releases/tag/v0.0.23
 [0.0.22]: https://github.com/rdgd/bot/releases/tag/v0.0.22
 [0.0.21]: https://github.com/rdgd/bot/releases/tag/v0.0.21
 [0.0.20]: https://github.com/rdgd/bot/releases/tag/v0.0.20

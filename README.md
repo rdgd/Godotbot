@@ -41,9 +41,9 @@ This started off as a small hobby project for myself which I ended up spending m
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.0.22/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.23/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.0.22/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.23/bot-macos-amd64
 
 # Install
 chmod +x bot-*
