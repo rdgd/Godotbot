@@ -21,7 +21,7 @@ script = [
 description = "Install git hooks"
 script = [
   "git config core.hooksPath .githooks",
-  "chmod +x .githooks/*",
+  "chmod +x .githooks/pre-commit",
 ]
 
 [tasks.test]
