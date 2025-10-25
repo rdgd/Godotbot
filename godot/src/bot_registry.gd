@@ -10,14 +10,10 @@ extends Object
 
 # Compile-time preloaded files
 const FILES = {
-	"godotbot/botfile_parser": preload("res://src/botfile_parser.gd"),
-	"godotbot/path_resolver": preload("res://src/path_resolver.gd"),
-	"godotbot/registry_generator": preload("res://src/registry_generator.gd"),
+	# This will be populated when the plugin initializes
 }
 
 # File paths for runtime loading
 const FILE_PATHS = {
-	"godotbot/botfile_parser": "res://src/botfile_parser.gd",
-	"godotbot/path_resolver": "res://src/path_resolver.gd",
-	"godotbot/registry_generator": "res://src/registry_generator.gd",
+	# This will be populated when the plugin initializes
 }

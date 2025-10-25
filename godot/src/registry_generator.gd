@@ -335,4 +335,24 @@ func _write_registry_file(all_paths: Dictionary, trigger_scan: bool = true) -> v
 
 	if trigger_scan and Engine.is_editor_hint() and plugin:
 		plugin.get_editor_interface().get_resource_filesystem().scan()
+		_validate_bot_file_calls()
+
+func _validate_bot_file_calls() -> void:
+	const BotValidator = preload("bot_validator.gd")
+
+	var all_errors = BotValidator.validate_directory("res://")
+
+	if all_errors.size() == 0:
+		return
+
+	var error_count = 0
+	for script_path in all_errors.keys():
+		var errors = all_errors[script_path]
+		for error in errors:
+			error_count += 1
+			push_error("Bot validation: %s:%d - %s" % [script_path, error.line, error.message])
+			if error.suggestions.size() > 0:
+				push_error("  Did you mean: %s" % ", ".join(error.suggestions))
+
+	push_warning("Bot validation: Found %d invalid Bot.file() call(s) in %d file(s)" % [error_count, all_errors.size()])
 
