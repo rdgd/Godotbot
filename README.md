@@ -1,4 +1,4 @@
-# ![Godotbot Icon](godotbot-icon-small.png) Godotbot 
+# ![Godotbot Icon](icon.png) Godotbot 
 [![Build Status](https://github.com/rdgd/godotbot/workflows/Release/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/release.yml)
 [![CI](https://github.com/rdgd/godotbot/workflows/CI/badge.svg)](https://github.com/rdgd/godotbot/actions/workflows/ci.yml)
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
