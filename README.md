@@ -181,17 +181,48 @@ Add a dependency to the Botfile (or update existing version).
 ```bash
 bot add dialogic-godot/dialogic v2.0
 bot add ramokz/phantom-camera v0.7.0
+bot add rdgd/gdfn v0.1.1
 ```
 
 **Behavior:**
 - Creates Botfile if it doesn't exist
 - Updates existing dependency versions
 
+```ini
+[package]
+name = "my-project" # either the name you provided or the name of the current directory by default 
+version = "0.1.0"
+godot_version = "4.5.1" # Latest stable release is default value, but you can specify your version.
+
+[deps]
+dialogic-godot/dialogic = "v2.0"
+ramokz/phantom-camera = "v0.7.0"
+rdgd/gdfn = "v0.1.1"
+```
+
 ### `bot install`
 Download and install all dependencies from the Botfile.
 
 ```bash
 bot install
+```
+
+Given a directory structure and the example botfile we have been working on:
+```
+project-gd-script.gd
+main-scene.tscn
+Botfile
+```
+Running `bot install` will result in
+```
+addons
+  |- godotbot/ # automatically added. core to the ecosystem.
+  |- dialogic/
+  |- phantom-camera/
+  |- gdfn/
+project-gd-script.gd
+main-scene.tscn
+Botfile
 ```
 
 ### `bot list`
@@ -300,7 +331,7 @@ After installation, you can access the man page with `man bot`.
 ## Global Flags
 
 ### `--verbose` / `-v`
-Enable verbose logging for detailed operation output.
+Enable verbose logging for detailed operation output. Must add before command name.
 
 ```bash
 bot -v install
@@ -308,15 +339,15 @@ bot --verbose outdated
 ```
 
 ### `--quiet` / `-q`
-Suppress all non-error output.
+Suppress all non-error output. Must add before command name.
 
 ```bash
 bot -q install
 bot --quiet update
 ```
 
-###  --help`
-Display help information.
+###  --help
+Display help information. Must add after command name.
 
 ```bash
 bot --help
@@ -326,8 +357,6 @@ bot init --help
 bot add --help
 ```
 
-
-Flags must appear before the command name.
 
 ---
 
@@ -339,16 +368,14 @@ Flags must appear before the command name.
 - Prioritizes first-resolved version in conflict scenarios. If your project defined it as a dependency, it is always preferred.
 
 ## Performance
-- Downloads packages in paralell.
 - Global Godotbot cache avoids re-downloading (`~/.bot/cache`)
-- Made with love in Rust. It's damn fast!
+- Made with love in Rust. It's small and fast!
 
 ## .gitignore
-
 - `addons/` Don't commit installed dependencies
 
 ## Do commit
 - `Botfile`
 
 # Contributing
-Head over to Discord
+Head over to Discord. Feel free to open issues too.
