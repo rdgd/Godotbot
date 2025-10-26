@@ -50,7 +50,7 @@ version = "0.1.0"
 [deps]
 local-addon = {{ "path": "{}" }}
 "#,
-        local_addon.display()
+        ctx.path_for_json(&local_addon)
     );
     ctx.create_botfile(&botfile);
 
@@ -78,8 +78,8 @@ version = "0.1.0"
 addon1 = {{ "path": "{}" }}
 addon2 = {{ "path": "{}" }}
 "#,
-        addon1.display(),
-        addon2.display()
+        ctx.path_for_json(&addon1),
+        ctx.path_for_json(&addon2)
     );
     ctx.create_botfile(&botfile);
 
@@ -106,7 +106,7 @@ version = "0.1.0"
 [deps]
 test-addon = {{ "path": "{}" }}
 "#,
-        local_addon_dir.display()
+        ctx.path_for_json(&local_addon_dir)
     );
     ctx.create_botfile(&botfile);
 
@@ -160,7 +160,7 @@ version = "0.1.0"
 [deps]
 test-addon = {{ "path": "{}" }}
 "#,
-        local_addon.display()
+        ctx.path_for_json(&local_addon)
     );
     ctx.create_botfile(&botfile);
 

@@ -95,6 +95,12 @@ impl TestContext {
         addon_dir
     }
 
+    /// Formats a path for use in JSON strings within Botfiles.
+    /// Converts backslashes to forward slashes for cross-platform compatibility.
+    pub fn path_for_json(&self, path: &Path) -> String {
+        path.to_string_lossy().replace('\\', "/")
+    }
+
     pub fn create_tar_gz(&self, source_dir: &Path, output_name: &str) -> PathBuf {
         use flate2::Compression;
         use flate2::write::GzEncoder;
