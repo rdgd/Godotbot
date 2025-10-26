@@ -2,6 +2,7 @@
 name = "bot"
 version = "0.0.29"
 edition = "2024"
+license = "MIT"
 
 [dependencies]
 ureq = { version = "2.10", default-features = false, features = ["json", "gzip", "tls"] }

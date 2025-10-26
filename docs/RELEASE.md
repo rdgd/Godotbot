@@ -6,4 +6,4 @@
 2. Write about your change in CHANGELOG.md
 3. Commit and create a PR to develop
 4. Merge develop to master - GitHub Actions will automatically create the tag
-5. Release build will run automatically when the tag is created
+5. Release build will run automatically when the tag creation is detected 
