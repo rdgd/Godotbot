@@ -54,14 +54,13 @@ var MyMod = Bot.file("my-module")
 
 ## Path Resolution
 
-### Entry Points
+### Entry Points and Defaults
 
-The plugin finds your addon's entry point by checking:
+The plugin finds your addon's entry point by checking in order of precedence:
 
 1. `entrypoint` in Botfile `[package]` section
-2. `index.gd`, `index.tscn`, etc.
-3. `main.gd`, `main.tscn`, etc.
-4. `res://addons/mylib/mylib.gd` (addon name)
+2. Files named index: `index.gd`, `index.tscn`, etc.
+3. Files named main: `main.gd`, `main.tscn`, etc.
 
 ### Extension Handling
 
@@ -74,11 +73,11 @@ addons/mylib/
 ```
 
 You must specify the extension:
-- `Bot.file("mylib/utils.gd")` → utils.gd
-- `Bot.file("mylib/utils.tscn")` → utils.tscn
+- `Bot.file("mylib/utils.gd")` → OK 
+- `Bot.file("mylib/utils.tscn")` → OK 
 - `Bot.file("mylib/utils")` → ERROR: Ambiguous
 
-Supported preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `.shader`, `.material`, `.mesh`
+Supported all preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `.shader`, `.material`, `.mesh`
 
 ## Botfile Integration
 
@@ -100,12 +99,12 @@ some-repo = "owner/repo@v1.0.0"
 ```
 
 This generates file paths:
-- `addon-name` → `src/main.gd`
-- `addon-name/core` → `src/core.gd`
-- `addon-name/utils` → `src/utils.gd`
-- `addon-name/player` → `scenes/player.tscn`
+- `my-addon` → `src/index.gd` or `src/main.gd`
+- `my-addon/core` → `src/core.gd`
+- `my-addon/utils` → `src/utils.gd`
+- `my-addon/player` → `scenes/player.tscn`
 
-Path keys are derived from filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
+Path keys are derived from dir structures and filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
 
 ## Editor UI Commands
 

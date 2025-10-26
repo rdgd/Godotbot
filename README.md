@@ -8,11 +8,11 @@ GDScript has been missing ergonomic tools for package management and module impo
 It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
 Godobot is a small ecosystem:
-- CLI for managing Godot packages/dependencies/addons
-- Module loader for GDScript 
-- Godot GUI interface plugin for the Godotbot CLI
+- CLI for managing Godot packages/dependencies/addons (documentation in this file)
+- Module loader for GDScript ([docs here](/docs/PLUGIN.md)) 
+- Godot GUI interface plugin for the Godotbot CLI ([docs here](/docs/PLUGIN.md))
 
-I ended up spending more effort than I originally expected, but it was fun, it solves a big need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
+After you read this documentation you should head over to [the documentation for the module loader and editor plugin](docs/PLUGIN.md). This is where the rubber meets the road. 
 
 ## Table of Contents
 - [Installation](#installation)
