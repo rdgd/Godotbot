@@ -46,14 +46,20 @@ static func parse(file_path: String) -> Dictionary:
 	return result
 
 static func _parse_value(value_str: String):
+	# Handle JSON objects (arrays and objects)
 	if value_str.begins_with("[") or value_str.begins_with("{"):
 		var json = JSON.new()
 		var error = json.parse(value_str)
 		if error == OK:
 			return json.get_data()
+		else:
+			push_warning("BotfileParser: Failed to parse JSON value: " + value_str)
+			return value_str
 
+	# Handle quoted strings
 	if value_str.begins_with('"') and value_str.ends_with('"'):
 		return value_str.substr(1, value_str.length() - 2)
+
 	return value_str
 
 ## Get value from parsed Botfile data with default fallback.

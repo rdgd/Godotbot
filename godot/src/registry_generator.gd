@@ -233,7 +233,12 @@ func _process_project_files(all_paths: Dictionary) -> void:
 	# Use PathResolver for project files to get index file resolution
 	var scanned_paths = PathResolver.scan_directory(PROJECT_ROOT, project_name)
 
+	# Filter out addon paths - we only want project files here, not fully-qualified addon paths
 	for require_path in scanned_paths.keys():
+		# Skip paths that point to addons directory (e.g., "do-it/addons/gdfn")
+		# Addons are already registered with their shorthand names
+		if "/addons/" in scanned_paths[require_path]:
+			continue
 		if not all_paths.has(require_path):
 			all_paths[require_path] = scanned_paths[require_path]
 

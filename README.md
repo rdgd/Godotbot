@@ -41,9 +41,9 @@ I ended up spending more effort than I originally expected, but it was fun, it s
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.0.24/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.25/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.0.24/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.25/bot-macos-amd64
 
 # Install
 chmod +x bot-*
@@ -86,12 +86,12 @@ enable_plugins = false # Not required. Packages which represent Godot editor plu
 [deps]
 dialogic-godot/dialogic = "v2.0" # Github-username/repo-name = valid-tag
 ramokz/phantom-camera = "v0.7.0"
-path:../my-local-addon = "local"
+my-addon = { "path": "../my-local-addon" }
 ```
 
 **Package Sources:**
 - GitHub: `author/project = "version"`
-- Local path: `path:../relative/path = "any-version"`
+- Local path: `name = { "path": "../relative/path" }`
 
 **Package Settings:**
 - `enable_plugins` - Automatically enable plugins in `project.godot` (default: `true`)

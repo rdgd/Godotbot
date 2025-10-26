@@ -1,6 +1,33 @@
 use std::collections::HashMap;
 use std::fmt;
 
+/// Find the position of the key-value separator '=' that's not inside JSON objects/arrays
+/// This handles cases like: my-addon = { "path": "../test" }
+fn find_key_value_separator(line: &str) -> Option<usize> {
+    let mut depth: i32 = 0; // Track nesting depth for braces/brackets
+    let mut in_string = false;
+    let mut escape_next = false;
+
+    for (i, ch) in line.chars().enumerate() {
+        if escape_next {
+            escape_next = false;
+            continue;
+        }
+
+        match ch {
+            '\\' if in_string => escape_next = true,
+            '"' if depth == 0 && !in_string => in_string = true,
+            '"' if in_string => in_string = false,
+            '{' | '[' if !in_string => depth += 1,
+            '}' | ']' if !in_string => depth = depth.saturating_sub(1),
+            '=' if depth == 0 && !in_string => return Some(i),
+            _ => {}
+        }
+    }
+
+    None
+}
+
 /// A generic parser for INI/CFG/TOML-like configuration files
 ///
 /// Supports:
@@ -43,9 +70,7 @@ impl IniFile {
             if trimmed.starts_with('[') && trimmed.ends_with(']') {
                 current_section = trimmed[1..trimmed.len() - 1].to_string();
                 ini.ensure_section(&current_section);
-            } else if trimmed.contains('=')
-                && let Some(equals_pos) = trimmed.find('=')
-            {
+            } else if let Some(equals_pos) = find_key_value_separator(trimmed) {
                 let key = trimmed[..equals_pos].trim().to_string();
                 let value = trimmed[equals_pos + 1..].trim().to_string();
 

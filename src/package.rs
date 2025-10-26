@@ -28,47 +28,60 @@ impl Package {
             .split_once('=')
             .ok_or_else(|| format!("Invalid package format '{}': missing '='", s))?;
 
-        let ver_part = rest.trim();
-        if !ver_part.starts_with('"') || !ver_part.ends_with('"') {
+        let value_str = rest.trim();
+
+        // Check if value is a JSON object (new bracket notation)
+        if value_str.starts_with('{') {
+            let obj: serde_json::Value = serde_json::from_str(value_str)
+                .map_err(|e| format!("Invalid object syntax '{}': {}", value_str, e))?;
+
+            if let Some(path_value) = obj.get("path") {
+                let path = path_value
+                    .as_str()
+                    .ok_or_else(|| format!("Path value must be a string in '{}'", value_str))?;
+
+                let name = left.trim().to_string();
+
+                return Ok(Self {
+                    author: "local".to_string(),
+                    name: name.clone(),
+                    version: "local".to_string(),
+                    source: PackageSource::Local {
+                        path: path.to_string(),
+                    },
+                });
+            } else {
+                return Err(format!(
+                    "Object syntax must contain 'path' field: '{}'",
+                    value_str
+                ));
+            }
+        }
+
+        // Handle quoted values (GitHub packages)
+        if !value_str.starts_with('"') || !value_str.ends_with('"') {
             return Err(format!(
-                "Invalid version format '{}': must be quoted",
-                ver_part
+                "Invalid version format '{}': must be quoted or use object syntax {{ \"path\": \"...\" }}",
+                value_str
             ));
         }
-        let version = &ver_part[1..ver_part.len() - 1];
+        let version = &value_str[1..value_str.len() - 1];
 
-        if left.trim().starts_with("path:") {
-            let path = left.trim().strip_prefix("path:").unwrap().trim();
-            let name = Path::new(path)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .ok_or_else(|| format!("Invalid path '{}': cannot determine name", path))?
-                .to_string();
+        // GitHub package
+        let (author, name) = left
+            .trim()
+            .split_once('/')
+            .ok_or_else(|| format!("Invalid package format '{}': missing '/'", left))?;
 
-            Ok(Self {
-                author: "local".to_string(),
-                name: name.clone(),
-                version: "local".to_string(),
-                source: PackageSource::Local {
-                    path: path.to_string(),
-                },
-            })
-        } else {
-            let (author, name) = left
-                .trim()
-                .split_once('/')
-                .ok_or_else(|| format!("Invalid package format '{}': missing '/'", left))?;
+        let author = author.trim().to_string();
+        let name = name.trim().to_string();
 
-            let author = author.trim().to_string();
-            let name = name.trim().to_string();
-
-            Ok(Self {
-                author: author.clone(),
-                name: name.clone(),
-                version: version.to_string(),
-                source: PackageSource::GitHub,
-            })
-        }
+        Ok(Self {
+            author: author.clone(),
+            name: name.clone(),
+            version: version.to_string(),
+            source: PackageSource::GitHub,
+        })
     }
 
     pub fn mk_url(&self) -> String {
@@ -511,42 +524,6 @@ mod tests {
         assert_eq!(pkg.name, "my_package");
     }
 
-    // ===== Package::from_str() - Local format =====
-
-    #[test]
-    fn test_from_str_local_relative_path() {
-        let pkg = Package::from_str("path:../my-addon = \"local\"").unwrap();
-        assert_eq!(pkg.author, "local");
-        assert_eq!(pkg.name, "my-addon");
-        assert_eq!(pkg.version, "local");
-        match pkg.source {
-            PackageSource::Local { path } => assert_eq!(path, "../my-addon"),
-            _ => panic!("Expected Local source"),
-        }
-    }
-
-    #[test]
-    fn test_from_str_local_absolute_path() {
-        let pkg = Package::from_str("path:/home/user/addons/test = \"local\"").unwrap();
-        assert_eq!(pkg.name, "test");
-        match pkg.source {
-            PackageSource::Local { path } => assert_eq!(path, "/home/user/addons/test"),
-            _ => panic!("Expected Local source"),
-        }
-    }
-
-    #[test]
-    fn test_from_str_local_with_whitespace() {
-        let pkg = Package::from_str("  path:../addon  =  \"local\"  ").unwrap();
-        assert_eq!(pkg.name, "addon");
-    }
-
-    #[test]
-    fn test_from_str_local_extracts_name_from_path() {
-        let pkg = Package::from_str("path:../../somewhere/deep/my-plugin = \"local\"").unwrap();
-        assert_eq!(pkg.name, "my-plugin");
-    }
-
     // ===== Package::from_str() - Error cases =====
 
     #[test]
@@ -594,13 +571,6 @@ mod tests {
     fn test_from_str_just_equals() {
         let result = Package::from_str("=");
         assert!(result.is_err());
-    }
-
-    #[test]
-    fn test_from_str_local_empty_path() {
-        let result = Package::from_str("path: = \"local\"");
-        assert!(result.is_err());
-        assert!(result.unwrap_err().contains("cannot determine name"));
     }
 
     // ===== mk_url() =====
@@ -681,12 +651,13 @@ name = "test"
 
 [deps]
 author/repo = "v1.0.0"
-path:../local-addon = "local"
+my-addon = { "path": "../local-addon" }
 "#;
         let packages = Package::parse_dependencies_from_content(content);
         assert_eq!(packages.len(), 2);
         assert_eq!(packages[0].source, PackageSource::GitHub);
         assert!(matches!(packages[1].source, PackageSource::Local { .. }));
+        assert_eq!(packages[1].name, "my-addon");
     }
 
     #[test]
@@ -774,5 +745,61 @@ another/valid = "v2.0.0"
         assert_eq!(local1, local2);
 
         assert_eq!(PackageSource::GitHub, PackageSource::GitHub);
+    }
+
+    // ===== Package::from_str() - Bracket notation =====
+
+    #[test]
+    fn test_from_str_bracket_notation_relative() {
+        let pkg = Package::from_str("my-addon = { \"path\": \"../my-addon\" }").unwrap();
+        assert_eq!(pkg.author, "local");
+        assert_eq!(pkg.name, "my-addon");
+        assert_eq!(pkg.version, "local");
+        match pkg.source {
+            PackageSource::Local { path } => assert_eq!(path, "../my-addon"),
+            _ => panic!("Expected Local source"),
+        }
+    }
+
+    #[test]
+    fn test_from_str_bracket_notation_absolute() {
+        let pkg =
+            Package::from_str("test-lib = { \"path\": \"/home/user/libs/test-lib\" }").unwrap();
+        assert_eq!(pkg.name, "test-lib");
+        match pkg.source {
+            PackageSource::Local { path } => assert_eq!(path, "/home/user/libs/test-lib"),
+            _ => panic!("Expected Local source"),
+        }
+    }
+
+    #[test]
+    fn test_from_str_bracket_notation_with_whitespace() {
+        let pkg = Package::from_str("  addon  =  {  \"path\":  \"../addon\"  }  ").unwrap();
+        assert_eq!(pkg.name, "addon");
+        match pkg.source {
+            PackageSource::Local { path } => assert_eq!(path, "../addon"),
+            _ => panic!("Expected Local source"),
+        }
+    }
+
+    #[test]
+    fn test_from_str_bracket_notation_missing_path_field() {
+        let result = Package::from_str("addon = { \"other\": \"value\" }");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must contain 'path' field"));
+    }
+
+    #[test]
+    fn test_from_str_bracket_notation_invalid_json() {
+        let result = Package::from_str("addon = { path: ../addon }");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Invalid object syntax"));
+    }
+
+    #[test]
+    fn test_from_str_bracket_notation_path_not_string() {
+        let result = Package::from_str("addon = { \"path\": 123 }");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("must be a string"));
     }
 }
