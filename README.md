@@ -81,7 +81,10 @@ Godotbot is driven by the `Botfile` in your project. When a `Botfile` is detecte
 [package]
 name = "my-project"
 version = "0.1.0"
+godot_version = "4.5.1"
 enable_plugins = false # Not required. Packages which represent Godot editor plugins are enabled by default.
+# paths allows loading import.gd as Bot.file("my-project/import"), rather than specifying the full path to the file
+paths = ["path/to/named/import.gd", ...]
 
 [deps]
 dialogic-godot/dialogic = "v2.0" # Github-username/repo-name = valid-tag
@@ -356,7 +359,6 @@ bot init --help
 # or
 bot add --help
 ```
-
 
 ---
 
