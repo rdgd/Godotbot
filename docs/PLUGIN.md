@@ -6,7 +6,7 @@ GDScript module loader Godotbot CLI tool GUI interface.
 
 ## Installation
 1. Run `bot init` in your Godot project
-2. That's it.
+2. That's it, you can open Godot now.
 
 ## Module loader API
 
