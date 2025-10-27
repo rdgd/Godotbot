@@ -1,6 +1,8 @@
 # Godotbot
 
-Godot plugin and module loader, built to work with the Godotbot CLI tool. Simply load modules with the `Bot.file()` API and manage Botfiles through a visual editor.
+GDScript module loader Godotbot CLI tool GUI interface.
+
+`tl;dr` Simply load modules with the `Bot.file()` API!
 
 ## Installation
 1. Run `bot init` in your Godot project
