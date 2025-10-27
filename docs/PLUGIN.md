@@ -113,3 +113,4 @@ Supported all preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `
 
 ## Other notes
 - Ctrl+B shortcut toggles dock visibility
+- For troubleshooting, you can look at the auto-generated `addons/godotbot/bot_registry.md` file to see the list of aliases the plugin has built, but don't change anything there.
