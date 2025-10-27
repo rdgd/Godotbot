@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 const REPO_AUTHOR: &str = "rdgd";
-const REPO_NAME: &str = "godotbot";
+const REPO_NAME: &str = "Godotbot";
 const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Debug, Error)]
