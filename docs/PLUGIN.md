@@ -1,15 +1,6 @@
 # Godotbot
 
-Godot plugin and module loader, built to work with the Godotbot CLI tool. Load addons with the `Bot.file()` API and manage Botfiles through a visual editor.
-
-## Features
-
-### Module loading 
-- `Bot.file('library/name');` just like you're used to in other language ecosystems
-
-### Editor UI
-- Allows for management of Botfile visually
-- Ctrl+B toggles dock visibility
+Godot plugin and module loader, built to work with the Godotbot CLI tool. Simply load modules with the `Bot.file()` API and manage Botfiles through a visual editor.
 
 ## Installation
 1. Run `bot init` in your Godot project
@@ -21,35 +12,74 @@ Given this example project structure:
 ```
 res://
 addons/
-  godotbot/
-  mylib/
-    Botfile
-    src/
-      main.gd
-      core.gd
-    scenes/
-      player.tscn
+  |- godotbot/
+  |- some-library/
+    |- Botfile
+    |- main.gd
+    |- core.gd
+    |- scenes/
+      |- player.tscn
+Botfile
 src/
-  my-project.gd
-  my-module.gd
+  |- core.gd
+  |- my-module.gd
+  |- utils.gd
+  |- enemy.tscn
+```
+and given a `Botfile`:
+```ini
+[package]
+name = "my-project"
+version = "1.0.0"
+entrypoint = "src/core.gd"
+paths = [
+  "src/utils.gd",
+  "src/enemy.tscn"
+]
+
+[deps]
+author/some-library = "v1.0.0"
 ```
 
-Here's how you can load library and project files:
+Godotbot generates file paths available for access through its API:
+- `my-project` → `src/core.gd`
+- `my-project/src/utils` → `src/utils.gd`
+- `my-project/enemy` → `src/enemy.tscn`
+
+Path keys are derived from dir structures and filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
+
+Here's how you can load files from your required packages, given the example above:
 ```gdscript
 # Runtime lookup
 # Preloaded at compile time, so still very fast; hashmap lookup.
 # Recommended approach
-var Core = Bot.file("mylib/core")
+var SomeLib = Bot.file("some-library") # loads $PROJECT_ROOT/addons/some-library/main.gd
 
 # Compile-time (zero runtime overhead)
 # If you want to geek on maximum efficiency
-const MyLib = Bot.FILES["mylib"]
+const LibCore = Bot.FILES["some-library/core"] # loads $PROJECT_ROOT/addons/some-library/core.md
 
 # Dynamic runtime loading via ResourceLoader
-var Player = Bot.file("mylib/player", true)
+var Player = Bot.file("some-library/scenes/player", true) # loads $PROJECT_ROOT/addons/some-library/scenes/player.tscn
 
-# Files from your project, too
-var MyMod = Bot.file("my-module")
+var MyMod = Bot.file("my-project/my-module")
+```
+
+Here's how you can load your project files, given the example above:
+```gdscript
+# Runtime lookup
+# Preloaded at compile time, so still very fast; hashmap lookup.
+# Recommended approach
+var Core = Bot.file("my-project") # loads $PROJECT_ROOT/src/core.gd because it is specified as entrypoint in Botfile
+
+# Compile-time (zero runtime overhead)
+# If you want to geek on maximum efficiency
+const MyLib = Bot.FILES["my-project/utils"] # loads $PROJECT_ROOT/src/utils.md
+
+# Dynamic runtime loading via ResourceLoader
+var Enemy = Bot.file("my-project/enemy", true)
+
+var MyMod = Bot.file("my-project/my-module")
 ```
 
 ## Path Resolution
@@ -79,40 +109,5 @@ You must specify the extension:
 
 Supported all preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `.shader`, `.material`, `.mesh`
 
-## Botfile Integration
-
-Override auto-discovery by creating a `Botfile` in your addon root, and specifying `paths = [...]` in the `[package]` section:
-
-```ini
-[package]
-name = "my-addon"
-version = "1.0.0"
-entrypoint = "src/main.gd"
-paths = [
-  "src/core.gd",
-  "src/utils.gd",
-  "scenes/player.tscn"
-]
-
-[deps]
-some-repo = "owner/repo@v1.0.0"
-```
-
-This generates file paths:
-- `my-addon` → `src/index.gd` or `src/main.gd`
-- `my-addon/core` → `src/core.gd`
-- `my-addon/utils` → `src/utils.gd`
-- `my-addon/player` → `scenes/player.tscn`
-
-Path keys are derived from dir structures and filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
-
-## Editor UI Commands
-
-| Command | Function | Requires Botfile |
-|---------|----------|------------------|
-| init | Create new Botfile | No |
-| install | Install all dependencies | Yes |
-| clean | Clear bot cache | Yes |
-| add | Add dependency via CLI | Yes |
-| config | Set/get GitHub token | No |
-
+## Other notes
+- Ctrl+B shortcut toggles dock visibility
