@@ -18,7 +18,7 @@ addons/
   |- some-library/
     |- Botfile
     |- main.gd
-    |- core.gd
+    |- bananas.gd
     |- scenes/
       |- player.tscn
 Botfile
@@ -47,6 +47,9 @@ Godotbot generates file paths available for access through its API:
 - `my-project` → `src/core.gd`
 - `my-project/src/utils` → `src/utils.gd`
 - `my-project/enemy` → `src/enemy.tscn`
+- `some-library` -> `addons/some-library/main.gd`
+- `some-library/bananas` -> `addons/some-library/bananas.gd`
+- `some-library/scenes/player` -> `addons/some-library/scenes/player.tscn`
 
 Path keys are derived from dir structures and filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
 
@@ -59,12 +62,10 @@ var SomeLib = Bot.file("some-library") # loads $PROJECT_ROOT/addons/some-library
 
 # Compile-time (zero runtime overhead)
 # If you want to geek on maximum efficiency
-const LibCore = Bot.FILES["some-library/core"] # loads $PROJECT_ROOT/addons/some-library/core.md
+const LibCore = Bot.FILES["some-library/bananas"] # loads $PROJECT_ROOT/addons/some-library/bananas.gd
 
 # Dynamic runtime loading via ResourceLoader
 var Player = Bot.file("some-library/scenes/player", true) # loads $PROJECT_ROOT/addons/some-library/scenes/player.tscn
-
-var MyMod = Bot.file("my-project/my-module")
 ```
 
 Here's how you can load your project files, given the example above:
@@ -99,15 +100,14 @@ The plugin finds your addon's entry point by checking in order of precedence:
 If you have files with the same basename but different extensions:
 
 ```
-addons/mylib/
-  utils.gd
-  utils.tscn
+utils.gd
+utils.tscn
 ```
 
 You must specify the extension:
-- `Bot.file("mylib/utils.gd")` → OK 
-- `Bot.file("mylib/utils.tscn")` → OK 
-- `Bot.file("mylib/utils")` → ERROR: Ambiguous
+- `Bot.file("my-project/utils.gd")` → OK 
+- `Bot.file("my-project/utils.tscn")` → OK 
+- `Bot.file("my-project/utils")` → ERROR: Ambiguous
 
 Supported all preloadable types: `.gd`, `.tscn`, `.tres`, `.res`, `.gdshader`, `.shader`, `.material`, `.mesh`
 
