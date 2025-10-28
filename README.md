@@ -41,9 +41,9 @@ After you read this documentation you should head over to [the documentation for
 ### Linux/macOS
 ```bash
 # Download for your platform
-wget https://github.com/rdgd/bot/releases/download/v0.0.27/bot-linux-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.28/bot-linux-amd64
 # or
-wget https://github.com/rdgd/bot/releases/download/v0.0.27/bot-macos-amd64
+wget https://github.com/rdgd/bot/releases/download/v0.0.28/bot-macos-amd64
 
 # Install
 chmod +x bot-*
