@@ -21,36 +21,65 @@ const EXCLUDED_DIRS = [
 	"node_modules",
 ]
 
-var file_watcher_timer: Timer
 var last_scan_hash: int = 0  ## Hash of addon directory state for change detection
 var plugin: EditorPlugin  ## Reference to parent plugin for editor interface access
+var filesystem: EditorFileSystem  ## Reference to editor filesystem for change detection
+var debounce_timer: Timer  ## Debounce timer to prevent excessive regenerations
 
 func initialize(editor_plugin: EditorPlugin) -> void:
 	plugin = editor_plugin
-	generate_registry(false)
+	generate_registry()
 
-	file_watcher_timer = Timer.new()
-	file_watcher_timer.wait_time = 2.0
-	file_watcher_timer.timeout.connect(_on_watch_timer_timeout)
-	plugin.add_child(file_watcher_timer)
-	file_watcher_timer.start()
+	# Use EditorFileSystem signals for instant change detection
+	filesystem = plugin.get_editor_interface().get_resource_filesystem()
+	if filesystem:
+		filesystem.filesystem_changed.connect(_on_filesystem_changed)
+		filesystem.resources_reload.connect(_on_resources_reload)
+
+	# Create debounce timer to wait for file operations to settle
+	debounce_timer = Timer.new()
+	debounce_timer.wait_time = 0.3  # 300ms debounce
+	debounce_timer.one_shot = true
+	debounce_timer.timeout.connect(_on_debounce_timeout)
+	plugin.add_child(debounce_timer)
 
 func cleanup() -> void:
-	if file_watcher_timer:
-		file_watcher_timer.queue_free()
-		file_watcher_timer = null
+	if filesystem:
+		if filesystem.filesystem_changed.is_connected(_on_filesystem_changed):
+			filesystem.filesystem_changed.disconnect(_on_filesystem_changed)
+		if filesystem.resources_reload.is_connected(_on_resources_reload):
+			filesystem.resources_reload.disconnect(_on_resources_reload)
+		filesystem = null
+
+	if debounce_timer:
+		debounce_timer.queue_free()
+		debounce_timer = null
 
 ## Manually trigger registry regeneration (useful for debugging)
 func force_regenerate() -> void:
 	print("Bot file loader: Forcing registry regeneration...")
-	generate_registry(true)
+	generate_registry()
 	last_scan_hash = _calculate_addons_hash()
 	print("Bot file loader: Registry regenerated")
 
-func _on_watch_timer_timeout() -> void:
+func _on_filesystem_changed() -> void:
+	_schedule_regeneration()
+
+func _on_resources_reload(_resources: PackedStringArray) -> void:
+	_schedule_regeneration()
+
+func _schedule_regeneration() -> void:
+	# Restart the debounce timer - only regenerate after changes settle
+	if debounce_timer:
+		debounce_timer.start()
+
+func _on_debounce_timeout() -> void:
 	var current_hash = _calculate_addons_hash()
 	if current_hash != last_scan_hash:
-		generate_registry(true)
+		generate_registry()
+		# Validate after regeneration (validator now handles if Bot.gd isn't ready)
+		if Engine.is_editor_hint() and plugin:
+			_validate_bot_file_calls()
 
 func _calculate_addons_hash() -> int:
 	var hash_value = 0
@@ -137,10 +166,9 @@ func _get_preloadable_file_paths(dir_path: String, relative_path: String = "") -
 	dir.list_dir_end()
 	return file_paths
 
-## Generate require_registry.gd by scanning all addons and project files.
-## @param trigger_scan: If true, trigger EditorInterface filesystem rescan after write
-## @return void - writes registry file to disk
-func generate_registry(trigger_scan: bool = true) -> void:
+## Generate bot.gd registry by scanning all addons and project files.
+## @return void - writes registry dictionaries to bot.gd
+func generate_registry() -> void:
 	var all_paths = {}
 	var addons_dir = DirAccess.open(ADDONS_PATH)
 
@@ -161,7 +189,7 @@ func generate_registry(trigger_scan: bool = true) -> void:
 
 	_process_project_files(all_paths)
 
-	_write_bot_file(all_paths, trigger_scan)
+	_write_bot_file(all_paths)
 	last_scan_hash = _calculate_addons_hash()
 
 func _process_addon(addon_name: String, addon_path: String, all_paths: Dictionary) -> void:
@@ -280,7 +308,7 @@ func _resolve_addon_entrypoint(addon_name: String, addon_path: String, botfile_d
 
 	return ""
 
-func _write_bot_file(all_paths: Dictionary, trigger_scan: bool = true) -> void:
+func _write_bot_file(all_paths: Dictionary) -> void:
 	# Read the template bot.gd
 	var template = FileAccess.open(BOT_PATH, FileAccess.READ)
 	if not template:
@@ -370,9 +398,8 @@ func _write_bot_file(all_paths: Dictionary, trigger_scan: bool = true) -> void:
 	output.store_string(new_content)
 	output.close()
 
-	if trigger_scan and Engine.is_editor_hint() and plugin:
-		plugin.get_editor_interface().get_resource_filesystem().scan()
-		_validate_bot_file_calls()
+	# Godot automatically detects file changes and rescans
+	# Manual scan() is not needed and causes duplicate import dialogs
 
 func _validate_bot_file_calls() -> void:
 	var all_errors = BotValidator.validate_directory("res://")

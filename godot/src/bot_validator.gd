@@ -25,9 +25,21 @@ static func validate_script(script_path: String) -> Array:
 	var line_number = 1
 	var lines = content.split("\n")
 
-	# Load registry at runtime, not parse time
-	var BotRegistry = load("res://addons/godotbot/bot_registry.gd")
-	var valid_files = BotRegistry.FILES
+	# Load Bot class to get registry
+	var BotClass = load("res://addons/godotbot/bot.gd")
+	if not BotClass:
+		# If Bot.gd can't be loaded (e.g., being regenerated), skip validation
+		return errors
+
+	var valid_files = {}
+	# Access the _FILES constant if available (copy keys to avoid read-only issues)
+	if "_FILES" in BotClass:
+		for path in BotClass._FILES.keys():
+			valid_files[path] = true
+	# Also check _FILE_PATHS since files might only be there
+	if "_FILE_PATHS" in BotClass:
+		for path in BotClass._FILE_PATHS.keys():
+			valid_files[path] = true
 
 	for line in lines:
 		var matches = regex.search_all(line)
@@ -47,8 +59,13 @@ static func validate_script(script_path: String) -> Array:
 ## Get suggestions for invalid path
 static func _get_suggestions(file_path: String) -> Array:
 	var suggestions = []
-	var BotRegistry = load("res://addons/godotbot/bot_registry.gd")
-	var all_files = BotRegistry.FILES.keys()
+	var BotClass = load("res://addons/godotbot/bot.gd")
+	if not BotClass:
+		return suggestions
+
+	var all_files = []
+	if "_FILE_PATHS" in BotClass:
+		all_files = BotClass._FILE_PATHS.keys()
 
 	for available_path in all_files:
 		if available_path.similarity(file_path) > 0.5:
