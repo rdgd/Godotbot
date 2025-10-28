@@ -3,23 +3,33 @@ extends Object
 
 ## File loader for Godot addons with compile-time preloading and runtime fallback.
 ##
-## Runtime (preloaded reference):
+## Class-level usage (works with project files):
 ##   var module = Bot.file("addon-name")
 ##
-## Runtime (dynamic ResourceLoader.load):
+## @onready usage:
+##   @onready var module = Bot.file("addon-name")
+##
+## Runtime dynamic loading:
 ##   var runtime = Bot.file("addon-name", true)
 
-# Auto-generated dictionaries - DO NOT EDIT MANUALLY
+# Registry populated at plugin initialization - DO NOT ACCESS BEFORE READY
+static var _FILES: Dictionary = {}
+static var _FILE_PATHS: Dictionary = {}
 
-const _FILES = {}
-
-const _FILE_PATHS = {}
+## Internal: Called by plugin to populate registry with preloaded resources
+static func _set_registry(files: Dictionary, paths: Dictionary) -> void:
+	_FILES = files
+	_FILE_PATHS = paths
 
 ## Load a file by path. Returns preloaded resource or null if not found.
 ## @param file_path: File identifier (e.g., "addon-name" or "addon/file")
 ## @param dynamic: If true, use ResourceLoader.load() instead of preloaded reference
 ## @return Loaded resource or null if not found
 static func file(file_path: String, dynamic: bool = false):
+	# Lazy initialization: load registry if not yet populated
+	if _FILES.is_empty() and _FILE_PATHS.is_empty():
+		_lazy_load_registry()
+
 	# Try preloaded reference first (addons are preloaded)
 	if not dynamic and _FILES.has(file_path):
 		return _FILES[file_path]
@@ -35,6 +45,14 @@ static func file(file_path: String, dynamic: bool = false):
 
 	_print_file_not_found_error(file_path)
 	return null
+
+## Internal: Lazy load registry if plugin hasn't initialized yet
+static func _lazy_load_registry() -> void:
+	var loader_path = "res://addons/godotbot/bot_registry_loader.gd"
+	var loader = load(loader_path)
+	if loader:
+		_FILES = loader.get_files()
+		_FILE_PATHS = loader.get_file_paths()
 
 ## Returns array of all registered file paths.
 ## @return Array of String file paths

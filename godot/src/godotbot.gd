@@ -2,6 +2,7 @@
 extends EditorPlugin
 
 const RegistryGenerator = preload("res://addons/godotbot/registry_generator.gd")
+const Bot = preload("res://addons/godotbot/bot.gd")
 const scene = preload("res://addons/godotbot/bot_dock.tscn")
 
 var botfile_path: String = ProjectSettings.globalize_path("res://Botfile")
@@ -15,6 +16,9 @@ func _enter_tree() -> void:
 	# Initialize registry generator for Bot.file() system
 	registry_generator = RegistryGenerator.new()
 	registry_generator.initialize(self)
+
+	# Load and populate Bot registry
+	_initialize_bot_registry()
 
 	# Initialize editor UI dock
 	if scene == null:
@@ -50,6 +54,24 @@ func toggle_dock_visibility():
 			add_control_to_dock(DOCK_SLOT_LEFT_BL, dock_instance)
 		else:
 			remove_control_from_docks(dock_instance)
+
+func _initialize_bot_registry() -> void:
+	var loader_path = "res://addons/godotbot/bot_registry_loader.gd"
+	var loader = load(loader_path)
+	if not loader:
+		push_warning("Godotbot: Registry loader not found, will be generated on first file change")
+		return
+
+	var files = loader.get_files()
+	var paths = loader.get_file_paths()
+	Bot._set_registry(files, paths)
+	print("Godotbot: Loaded %d files into registry" % files.size())
+
+## Called by registry_generator when registry is updated
+func _reload_bot_registry() -> void:
+	# Wait a moment for file system to update
+	await get_tree().create_timer(0.1).timeout
+	_initialize_bot_registry()
 
 func _exit_tree() -> void:
 	if registry_generator:
