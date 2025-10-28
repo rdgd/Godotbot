@@ -30,11 +30,10 @@ static func file(file_path: String, dynamic: bool = false):
 	if _FILES.is_empty() and _FILE_PATHS.is_empty():
 		_lazy_load_registry()
 
-	# Try preloaded reference first (addons are preloaded)
+	# Try exact path first
 	if not dynamic and _FILES.has(file_path):
 		return _FILES[file_path]
 
-	# Fall back to dynamic loading (project files, or explicitly requested dynamic)
 	if _FILE_PATHS.has(file_path):
 		var path = _FILE_PATHS[file_path]
 		var loaded = ResourceLoader.load(path)
@@ -42,6 +41,17 @@ static func file(file_path: String, dynamic: bool = false):
 			return loaded
 		push_error("Bot: Failed to load file '" + file_path + "' from path: " + path)
 		return null
+
+	# If not found and path has extension, try without extension
+	if "." in file_path.get_file():
+		var without_ext = file_path.get_basename()
+		if not dynamic and _FILES.has(without_ext):
+			return _FILES[without_ext]
+		if _FILE_PATHS.has(without_ext):
+			var path = _FILE_PATHS[without_ext]
+			var loaded = ResourceLoader.load(path)
+			if loaded:
+				return loaded
 
 	_print_file_not_found_error(file_path)
 	return null

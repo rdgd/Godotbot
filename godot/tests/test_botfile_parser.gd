@@ -334,3 +334,116 @@ dep = value
 
 	assert_true(result.has("deps-v2"), "Should handle section names with dashes")
 	assert_eq(result["deps-v2"]["dep"], "value")
+
+## Test: build_path_mapping handles directory paths with trailing slash
+func test_build_path_mapping_directory():
+	# Create a temporary directory structure
+	var test_dir = "res://test_temp_dir_" + str(Time.get_ticks_msec())
+	DirAccess.make_dir_absolute(test_dir)
+	DirAccess.make_dir_absolute(test_dir + "/src")
+	DirAccess.make_dir_absolute(test_dir + "/src/subdir")
+
+	# Create test files
+	var file1 = FileAccess.open(test_dir + "/src/foo.gd", FileAccess.WRITE)
+	file1.store_string("# foo")
+	file1.close()
+
+	var file2 = FileAccess.open(test_dir + "/src/subdir/bar.gd", FileAccess.WRITE)
+	file2.store_string("# bar")
+	file2.close()
+
+	# Test directory path mapping
+	var paths = ["src/"]
+	var mapping = BotfileParser.build_path_mapping(paths, test_dir)
+
+	# Verify mappings strip the "src/" prefix
+	assert_true(mapping.has("foo"), "Should map 'foo' without src/ prefix")
+	assert_true(mapping.has("subdir/bar"), "Should map 'subdir/bar' without src/ prefix")
+	assert_eq(mapping["foo"], test_dir + "/src/foo.gd")
+	assert_eq(mapping["subdir/bar"], test_dir + "/src/subdir/bar.gd")
+
+	# Cleanup
+	DirAccess.remove_absolute(test_dir + "/src/foo.gd")
+	DirAccess.remove_absolute(test_dir + "/src/subdir/bar.gd")
+	DirAccess.remove_absolute(test_dir + "/src/subdir")
+	DirAccess.remove_absolute(test_dir + "/src")
+	DirAccess.remove_absolute(test_dir)
+
+## Test: build_path_mapping handles multiple directory paths
+func test_build_path_mapping_multiple_directories():
+	# Create temporary directories
+	var test_dir = "res://test_temp_multi_" + str(Time.get_ticks_msec())
+	DirAccess.make_dir_absolute(test_dir)
+	DirAccess.make_dir_absolute(test_dir + "/src")
+	DirAccess.make_dir_absolute(test_dir + "/lib")
+
+	# Create test files
+	var file1 = FileAccess.open(test_dir + "/src/main.gd", FileAccess.WRITE)
+	file1.store_string("# main")
+	file1.close()
+
+	var file2 = FileAccess.open(test_dir + "/lib/util.gd", FileAccess.WRITE)
+	file2.store_string("# util")
+	file2.close()
+
+	# Test multiple directory paths
+	var paths = ["src/", "lib/"]
+	var mapping = BotfileParser.build_path_mapping(paths, test_dir)
+
+	assert_true(mapping.has("main"), "Should map 'main' from src/")
+	assert_true(mapping.has("util"), "Should map 'util' from lib/")
+	assert_eq(mapping["main"], test_dir + "/src/main.gd")
+	assert_eq(mapping["util"], test_dir + "/lib/util.gd")
+
+	# Cleanup
+	DirAccess.remove_absolute(test_dir + "/src/main.gd")
+	DirAccess.remove_absolute(test_dir + "/lib/util.gd")
+	DirAccess.remove_absolute(test_dir + "/src")
+	DirAccess.remove_absolute(test_dir + "/lib")
+	DirAccess.remove_absolute(test_dir)
+
+## Test: build_path_mapping handles mix of files and directories
+func test_build_path_mapping_mixed():
+	# Create temporary directory
+	var test_dir = "res://test_temp_mixed_" + str(Time.get_ticks_msec())
+	DirAccess.make_dir_absolute(test_dir)
+	DirAccess.make_dir_absolute(test_dir + "/src")
+
+	# Create test files
+	var file1 = FileAccess.open(test_dir + "/src/auto.gd", FileAccess.WRITE)
+	file1.store_string("# auto")
+	file1.close()
+
+	var file2 = FileAccess.open(test_dir + "/manual.gd", FileAccess.WRITE)
+	file2.store_string("# manual")
+	file2.close()
+
+	# Test mixed paths (directory and file)
+	var paths = ["src/", "manual.gd"]
+	var mapping = BotfileParser.build_path_mapping(paths, test_dir)
+
+	assert_true(mapping.has("auto"), "Should map 'auto' from src/ directory")
+	assert_true(mapping.has("manual"), "Should map 'manual' from explicit file path")
+	assert_eq(mapping["auto"], test_dir + "/src/auto.gd")
+	assert_eq(mapping["manual"], test_dir + "/manual.gd")
+
+	# Cleanup
+	DirAccess.remove_absolute(test_dir + "/src/auto.gd")
+	DirAccess.remove_absolute(test_dir + "/manual.gd")
+	DirAccess.remove_absolute(test_dir + "/src")
+	DirAccess.remove_absolute(test_dir)
+
+## Test: build_path_mapping handles non-existent directory
+func test_build_path_mapping_nonexistent_directory():
+	gut.p("Testing non-existent directory (expect error in output)")
+	var test_dir = "res://test_dir"
+	var paths = ["nonexistent/"]
+
+	var mapping = BotfileParser.build_path_mapping(paths, test_dir)
+
+	assert_eq(mapping.keys().size(), 0, "Should return empty mapping for non-existent directory")
+
+	# Mark the expected error as handled
+	var errors = gut.error_tracker.get_errors_for_test()
+	for error in errors:
+		error.handled = true

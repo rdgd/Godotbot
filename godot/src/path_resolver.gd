@@ -11,6 +11,27 @@ const PRELOADABLE_EXTENSIONS = [
 	".material",
 	".mesh",
 	".shader",
+	# Audio formats
+	".wav",
+	".ogg",
+	".mp3",
+	# Image formats
+	".png",
+	".jpg",
+	".jpeg",
+	".svg",
+	".webp",
+	".bmp",
+	# Font formats
+	".ttf",
+	".otf",
+	".woff",
+	".woff2",
+	# 3D model formats
+	".glb",
+	".gltf",
+	".obj",
+	".fbx",
 ]
 
 ## Result container for path resolution attempts.

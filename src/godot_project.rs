@@ -25,7 +25,12 @@ impl ProjectGodotEditor {
     }
 
     /// Find the line index where a section starts
+    /// Returns None for empty section names (root section)
     fn find_section(&self, section: &str) -> Option<usize> {
+        // Root section (empty string) has no header, return None
+        if section.is_empty() {
+            return None;
+        }
         let target = format!("[{}]", section);
         self.lines.iter().position(|line| line.trim() == target)
     }
@@ -66,6 +71,36 @@ impl ProjectGodotEditor {
 
     /// Set a single-line value, creating section if needed
     fn set_value(&mut self, section: &str, key: &str, value: &str) {
+        // Special handling for root section (empty string section name)
+        if section.is_empty() {
+            let key_prefix = format!("{}=", key);
+
+            // Find where root section ends (before first real section header)
+            let root_end = self
+                .lines
+                .iter()
+                .position(|line| {
+                    let trimmed = line.trim();
+                    trimmed.starts_with('[') && trimmed.ends_with(']')
+                })
+                .unwrap_or(self.lines.len());
+
+            // Look for existing key in root section
+            for i in 0..root_end {
+                let line = self.lines[i].trim();
+                if line.starts_with(&key_prefix) {
+                    // Update existing key
+                    self.lines[i] = format!("{}={}", key, value);
+                    return;
+                }
+            }
+
+            // Key doesn't exist, insert before first section
+            self.lines.insert(root_end, format!("{}={}", key, value));
+            return;
+        }
+
+        // Handle normal sections
         let section_idx = match self.find_section(section) {
             Some(idx) => idx,
             None => {
@@ -92,7 +127,32 @@ impl ProjectGodotEditor {
 
 impl std::fmt::Display for ProjectGodotEditor {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.lines.join("\n") + "\n")
+        let mut in_empty_section = false;
+        let mut output_lines = Vec::new();
+
+        for line in &self.lines {
+            let trimmed = line.trim();
+
+            // Detect and skip malformed empty section headers
+            if trimmed == "[]" {
+                in_empty_section = true;
+                continue;
+            }
+
+            // If we were in an empty section and hit a new section, stop skipping
+            if in_empty_section {
+                if trimmed.starts_with('[') && trimmed.ends_with(']') && trimmed != "[]" {
+                    in_empty_section = false;
+                } else if !trimmed.is_empty() && !trimmed.starts_with(';') {
+                    // Skip content in empty section (unless it's a comment)
+                    continue;
+                }
+            }
+
+            output_lines.push(line.clone());
+        }
+
+        write!(f, "{}", output_lines.join("\n") + "\n")
     }
 }
 

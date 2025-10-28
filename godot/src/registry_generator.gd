@@ -133,14 +133,21 @@ func _calculate_addons_hash() -> int:
 	return hash_value
 
 func _is_preloadable_file(file_path: String) -> bool:
-	return file_path.ends_with(".gd") or \
-	       file_path.ends_with(".tscn") or \
-	       file_path.ends_with(".tres") or \
-	       file_path.ends_with(".res") or \
-	       file_path.ends_with(".gdshader") or \
-	       file_path.ends_with(".material") or \
-	       file_path.ends_with(".mesh") or \
-	       file_path.ends_with(".shader")
+	var preloadable_extensions = [
+		".gd", ".tscn", ".tres", ".res", ".gdshader", ".material", ".mesh", ".shader",
+		# Audio formats
+		".wav", ".ogg", ".mp3",
+		# Image formats
+		".png", ".jpg", ".jpeg", ".svg", ".webp", ".bmp",
+		# Font formats
+		".ttf", ".otf", ".woff", ".woff2",
+		# 3D model formats
+		".glb", ".gltf", ".obj", ".fbx",
+	]
+	for ext in preloadable_extensions:
+		if file_path.ends_with(ext):
+			return true
+	return false
 
 func _get_preloadable_file_paths(dir_path: String, relative_path: String = "") -> Array:
 	var file_paths = []
@@ -261,25 +268,36 @@ func _process_project_files(all_paths: Dictionary) -> void:
 			else:
 				push_error("Bot System: Project Botfile references non-existent path: " + file_path)
 
-	# Use PathResolver for project files to get index file resolution
-	var scanned_paths = PathResolver.scan_directory(PROJECT_ROOT, project_name)
-
-	# Filter out addon paths - we only want project files here, not fully-qualified addon paths
-	for require_path in scanned_paths.keys():
-		# Skip paths that point to addons directory (e.g., "do-it/addons/gdfn")
-		# Addons are already registered with their shorthand names
-		if "/addons/" in scanned_paths[require_path]:
-			continue
-		if not all_paths.has(require_path):
-			all_paths[require_path] = scanned_paths[require_path]
-
-	# Add Botfile-specified project files
+	# Add Botfile-specified project files first (these take precedence)
 	for relative_path in project_files.keys():
 		var full_path = project_files[relative_path]
 		var qualified_path = project_name + "/" + relative_path
-
-		# Botfile takes precedence over auto-discovered files
 		all_paths[qualified_path] = full_path
+
+	# Auto-scan the entire project for other files
+	var scanned_paths = PathResolver.scan_directory(PROJECT_ROOT, project_name)
+
+	# Filter out addon paths and paths already covered by Botfile paths
+	for require_path in scanned_paths.keys():
+		var file_path = scanned_paths[require_path]
+
+		# Skip paths that point to addons directory
+		if "/addons/" in file_path:
+			continue
+
+		# Skip files that are in directories covered by Botfile paths
+		# (those were already added with stripped prefixes)
+		var is_in_botfile_path = false
+		for botfile_path in paths_array:
+			if botfile_path is String and botfile_path.ends_with("/"):
+				var dir_to_check = PROJECT_ROOT.path_join(botfile_path.trim_suffix("/"))
+				if file_path.begins_with(dir_to_check):
+					is_in_botfile_path = true
+					break
+
+		# If not already covered, add with full path
+		if not is_in_botfile_path and not all_paths.has(require_path):
+			all_paths[require_path] = file_path
 
 func _resolve_addon_entrypoint(addon_name: String, addon_path: String, botfile_data: Dictionary) -> String:
 	if not botfile_data.is_empty():
@@ -327,17 +345,20 @@ func _write_registry_loader(all_paths: Dictionary) -> void:
 	var sorted_paths = filtered_paths.keys()
 	sorted_paths.sort()
 
-	# Generate FILES dictionary (preload ALL files, including project files!)
+	# Generate FILES dictionary (preload ONLY addon files, not project files)
+	# Project files have dependencies that may not be available at preload time
 	var files_lines = []
 	for require_path in sorted_paths:
 		var file_path = filtered_paths[require_path]
 		# Skip godotbot's own files to avoid circular deps
 		if file_path.begins_with("res://addons/godotbot/"):
 			continue
-		var escaped_path = file_path.replace("\"", "\\\"")
-		files_lines.append("\t\t\"" + require_path + "\": preload(\"" + escaped_path + "\"),")
+		# Only preload files from addons directory (not project files)
+		if file_path.begins_with("res://addons/"):
+			var escaped_path = file_path.replace("\"", "\\\"")
+			files_lines.append("\t\t\"" + require_path + "\": preload(\"" + escaped_path + "\"),")
 
-	# Generate FILE_PATHS dictionary (all files)
+	# Generate FILE_PATHS dictionary (all files - both addons and project)
 	var paths_lines = []
 	for require_path in sorted_paths:
 		var file_path = filtered_paths[require_path]
