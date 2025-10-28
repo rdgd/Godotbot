@@ -4,8 +4,6 @@
 #
 # For compile-time const declarations, access directly:
 #   const MyLib = BotRegistry.FILES["mylib"]
-
-class_name BotRegistry
 extends Object
 
 # Compile-time preloaded files
