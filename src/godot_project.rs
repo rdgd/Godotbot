@@ -1,4 +1,3 @@
-use crate::ini_parser::IniFile;
 use std::fs;
 use std::path::Path;
 use thiserror::Error;
@@ -11,6 +10,90 @@ pub enum GodotProjectError {
         #[source]
         source: std::io::Error,
     },
+}
+
+/// A line-preserving project.godot editor that handles multi-line values
+struct ProjectGodotEditor {
+    lines: Vec<String>,
+}
+
+impl ProjectGodotEditor {
+    fn parse(content: &str) -> Self {
+        Self {
+            lines: content.lines().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    /// Find the line index where a section starts
+    fn find_section(&self, section: &str) -> Option<usize> {
+        let target = format!("[{}]", section);
+        self.lines.iter().position(|line| line.trim() == target)
+    }
+
+    /// Find a key within a section, returns the line index
+    fn find_key_in_section(&self, section_idx: usize, key: &str) -> Option<usize> {
+        let key_prefix = format!("{}=", key);
+
+        for i in (section_idx + 1)..self.lines.len() {
+            let line = self.lines[i].trim();
+
+            // Stop if we hit another section
+            if line.starts_with('[') && line.ends_with(']') {
+                break;
+            }
+
+            // Check if this line starts with our key
+            if line.starts_with(&key_prefix) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// Get the value of a key (single-line only)
+    fn get_value(&self, section: &str, key: &str) -> Option<String> {
+        let section_idx = self.find_section(section)?;
+        let key_idx = self.find_key_in_section(section_idx, key)?;
+
+        let line = &self.lines[key_idx];
+        let parts: Vec<&str> = line.splitn(2, '=').collect();
+        if parts.len() == 2 {
+            Some(parts[1].trim().to_string())
+        } else {
+            None
+        }
+    }
+
+    /// Set a single-line value, creating section if needed
+    fn set_value(&mut self, section: &str, key: &str, value: &str) {
+        let section_idx = match self.find_section(section) {
+            Some(idx) => idx,
+            None => {
+                // Add section at the end
+                if !self.lines.is_empty() && !self.lines.last().unwrap().is_empty() {
+                    self.lines.push(String::new());
+                }
+                self.lines.push(format!("[{}]", section));
+                self.lines.len() - 1
+            }
+        };
+
+        // Try to find existing key
+        if let Some(key_idx) = self.find_key_in_section(section_idx, key) {
+            // Update existing line
+            self.lines[key_idx] = format!("{}={}", key, value);
+        } else {
+            // Insert new key after section header
+            self.lines
+                .insert(section_idx + 1, format!("{}={}", key, value));
+        }
+    }
+}
+
+impl std::fmt::Display for ProjectGodotEditor {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.lines.join("\n") + "\n")
+    }
 }
 
 fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
@@ -64,10 +147,10 @@ pub fn ensure_project_godot(
             context: format!("Failed to read project.godot at '{}'", project_path),
             source: e,
         })?;
-        let p = IniFile::parse(&content);
+        let editor = ProjectGodotEditor::parse(&content);
 
         // Check if config_version already exists and differs
-        if let Some(existing_config) = p.get_value("", "config_version") {
+        if let Some(existing_config) = editor.get_value("", "config_version") {
             let existing_value: u32 = existing_config.parse().unwrap_or(0);
             if existing_value != config_version && existing_value != 0 {
                 crate::logger::warning(&format!(
@@ -78,15 +161,14 @@ pub fn ensure_project_godot(
             }
         }
 
-        p
+        editor
     } else {
-        let mut p = IniFile::new();
-        p.set_value(
-            "application",
-            "config/name",
-            &format!("\"{}\"", project_name),
+        // Create minimal project.godot
+        let content = format!(
+            "config_version={}\n\n[application]\nconfig/name=\"{}\"\n",
+            config_version, project_name
         );
-        p
+        ProjectGodotEditor::parse(&content)
     };
 
     // Set config_version in the root section (empty section name)
@@ -95,7 +177,7 @@ pub fn ensure_project_godot(
     let plugins = vec!["res://addons/godotbot/plugin.cfg"];
 
     let enabled_value = if let Some(existing) = project.get_value("editor_plugins", "enabled") {
-        merge_packed_string_array(existing, &plugins)
+        merge_packed_string_array(&existing, &plugins)
     } else {
         let items_str = plugins
             .iter()
@@ -134,13 +216,13 @@ pub fn enable_plugin(plugin_path: &str) -> Result<(), GodotProjectError> {
         source: e,
     })?;
 
-    let mut project = IniFile::parse(&content);
+    let mut project = ProjectGodotEditor::parse(&content);
 
     let plugin = format!("res://{}", plugin_path);
     let plugins = vec![plugin.as_str()];
 
     let enabled_value = if let Some(existing) = project.get_value("editor_plugins", "enabled") {
-        merge_packed_string_array(existing, &plugins)
+        merge_packed_string_array(&existing, &plugins)
     } else {
         let items_str = plugins
             .iter()

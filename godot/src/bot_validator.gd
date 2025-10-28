@@ -34,12 +34,20 @@ static func validate_script(script_path: String) -> Array:
 	var valid_files = {}
 	# Access the _FILES constant if available (copy keys to avoid read-only issues)
 	if "_FILES" in BotClass:
-		for path in BotClass._FILES.keys():
-			valid_files[path] = true
+		var files_dict = BotClass._FILES
+		if files_dict != null:
+			# Create a copy of keys array to avoid read-only issues
+			var keys_array = Array(files_dict.keys())
+			for path in keys_array:
+				valid_files[path] = true
 	# Also check _FILE_PATHS since files might only be there
 	if "_FILE_PATHS" in BotClass:
-		for path in BotClass._FILE_PATHS.keys():
-			valid_files[path] = true
+		var paths_dict = BotClass._FILE_PATHS
+		if paths_dict != null:
+			# Create a copy of keys array to avoid read-only issues
+			var keys_array = Array(paths_dict.keys())
+			for path in keys_array:
+				valid_files[path] = true
 
 	for line in lines:
 		var matches = regex.search_all(line)
@@ -65,7 +73,10 @@ static func _get_suggestions(file_path: String) -> Array:
 
 	var all_files = []
 	if "_FILE_PATHS" in BotClass:
-		all_files = BotClass._FILE_PATHS.keys()
+		var paths_dict = BotClass._FILE_PATHS
+		if paths_dict != null:
+			# Create a copy of keys array to avoid read-only issues
+			all_files = Array(paths_dict.keys())
 
 	for available_path in all_files:
 		if available_path.similarity(file_path) > 0.5:

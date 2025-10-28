@@ -106,8 +106,8 @@ fn extract_dir_contents(dir: &Dir, dest_path: &Path) -> Result<(), GodotAddonsEr
         {
             existing_dir
         } else {
-            // Use lowercase for new directories to ensure consistency
-            let new_dest = dest_path.join(dir_name_str.to_lowercase());
+            // Preserve original case from source
+            let new_dest = dest_path.join(dir_name);
             fs::create_dir_all(&new_dest).map_err(|e| GodotAddonsError::IoError {
                 context: format!("Failed to create directory '{}'", new_dest.display()),
                 source: e,

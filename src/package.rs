@@ -101,8 +101,8 @@ impl Package {
 
     fn mk_dirname(&self) -> Result<String, crate::paths::PathError> {
         let addons_path = paths::mk_addons_path()?;
-        // Normalize addon directory names to lowercase for cross-platform compatibility
-        Ok(format!("{}/{}/", addons_path, self.name.to_lowercase()))
+        // Preserve original case to match plugin's internal path references
+        Ok(format!("{}/{}/", addons_path, self.name))
     }
 
     fn create_progress_bar(total_size: u64) -> ProgressBar {
@@ -238,6 +238,27 @@ impl Package {
                 return Ok(current);
             }
 
+            // Special case: Check for standard Godot plugin pattern (addons/plugin-name/)
+            let addons_path = current.join("addons");
+            if addons_path.exists() && addons_path.is_dir() {
+                // List subdirectories in addons/
+                let addon_entries: Vec<_> = fs::read_dir(&addons_path)?
+                    .filter_map(|e| e.ok())
+                    .filter(|e| {
+                        if let Ok(ft) = e.file_type() {
+                            ft.is_dir()
+                        } else {
+                            false
+                        }
+                    })
+                    .collect();
+
+                // If there's exactly one subdirectory in addons/, that's likely our plugin
+                if addon_entries.len() == 1 {
+                    return Ok(addon_entries[0].path());
+                }
+            }
+
             // List items in current directory
             let entries: Vec<_> = fs::read_dir(&current)?.filter_map(|e| e.ok()).collect();
 
@@ -307,8 +328,8 @@ impl Package {
                 if let Some(existing_dir) = Self::find_case_insensitive_dir(dst, &name)? {
                     existing_dir
                 } else {
-                    // Use lowercase for new directories to ensure consistency
-                    dst.join(name.to_lowercase())
+                    // Preserve original case from source
+                    dst.join(&file_name)
                 }
             } else {
                 dst.join(&file_name)
@@ -341,8 +362,8 @@ impl Package {
                 if let Some(existing_dir) = Self::find_case_insensitive_dir(dst, &name)? {
                     existing_dir
                 } else {
-                    // Use lowercase for new directories to ensure consistency
-                    dst.join(name.to_lowercase())
+                    // Preserve original case from source
+                    dst.join(&file_name)
                 }
             } else {
                 dst.join(&file_name)
@@ -389,6 +410,25 @@ impl Package {
                     content_root.display()
                 ));
 
+                // If content_root is inside an addons/ directory, use that actual directory name
+                // instead of the package name to preserve internal path references
+                let dest = if let Some(parent) = content_root.parent() {
+                    if parent.file_name().and_then(|n| n.to_str()) == Some("addons") {
+                        // Extract actual addon directory name from content_root
+                        if let Some(addon_name) = content_root.file_name() {
+                            let addons_path = paths::mk_addons_path()
+                                .map_err(|e| io::Error::other(e.to_string()))?;
+                            PathBuf::from(addons_path).join(addon_name)
+                        } else {
+                            dest
+                        }
+                    } else {
+                        dest
+                    }
+                } else {
+                    dest
+                };
+
                 // Step 3: Move content from temp to final destination
                 Self::move_content(&content_root, &dest)?;
 
@@ -429,18 +469,40 @@ impl Package {
 
     /// Check if package has a plugin.cfg file and return its path relative to project root
     pub fn plugin_config_path(&self) -> io::Result<Option<String>> {
-        let dirname = self
-            .mk_dirname()
-            .map_err(|e| io::Error::other(e.to_string()))?;
-        let plugin_cfg = PathBuf::from(&dirname).join("plugin.cfg");
+        // Find the actual installed directory name (may differ from package name)
+        let addons_path = paths::mk_addons_path().map_err(|e| io::Error::other(e.to_string()))?;
+        let addons_dir = PathBuf::from(&addons_path);
 
-        if plugin_cfg.exists() {
-            // Return path relative to project root (e.g., "addons/Gut/plugin.cfg")
-            let relative = format!("addons/{}/plugin.cfg", self.name);
-            Ok(Some(relative))
-        } else {
-            Ok(None)
+        // Look for directories that might match this package (case-insensitive)
+        if let Ok(entries) = fs::read_dir(&addons_dir) {
+            for entry in entries.filter_map(|e| e.ok()) {
+                if let Ok(file_type) = entry.file_type()
+                    && file_type.is_dir()
+                {
+                    let dir_name = entry.file_name();
+                    let dir_name_str = dir_name.to_string_lossy();
+
+                    // Check if this directory matches our package name (case-insensitive)
+                    if dir_name_str.eq_ignore_ascii_case(&self.name)
+                        || dir_name_str
+                            .replace('-', "_")
+                            .eq_ignore_ascii_case(&self.name.replace('-', "_"))
+                        || dir_name_str
+                            .replace('_', "-")
+                            .eq_ignore_ascii_case(&self.name.replace('_', "-"))
+                    {
+                        let plugin_cfg = entry.path().join("plugin.cfg");
+                        if plugin_cfg.exists() {
+                            // Use the actual directory name found on disk
+                            let relative = format!("addons/{}/plugin.cfg", dir_name_str);
+                            return Ok(Some(relative));
+                        }
+                    }
+                }
+            }
         }
+
+        Ok(None)
     }
 
     pub fn read_dependencies(&self) -> io::Result<Vec<Package>> {
