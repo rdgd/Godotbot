@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.30] - 2026-11-07
+
+### Added
+
+### Changed
+
+### Fixed
+Got bin builds for godot actually working. Required significant rearchitecture.
+### Removed
+
 ## [0.0.29] - 2025-12-14
 
 ### Added
@@ -203,7 +213,8 @@ Lots of cruft.
 ### Added
 - Initial changelog
 
-[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.29...HEAD
+[Unreleased]: https://github.com/rdgd/bot/compare/v0.0.30...HEAD
+[0.0.30]: https://github.com/rdgd/bot/releases/tag/v0.0.30
 [0.0.29]: https://github.com/rdgd/bot/releases/tag/v0.0.29
 [0.0.28]: https://github.com/rdgd/bot/releases/tag/v0.0.28
 [0.0.27]: https://github.com/rdgd/bot/releases/tag/v0.0.27
