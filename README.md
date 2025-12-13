@@ -124,7 +124,6 @@ bot install
 
 **Creating a GitHub Token:**
 1. Go to https://github.com/settings/tokens
-h OK stop that 
 2. Click "Generate new token" → "Generate new token (classic)"
 3. Give it a name (e.g., "Bot CLI")
 4. Select scope: `repo` (Full control of private repositories)
