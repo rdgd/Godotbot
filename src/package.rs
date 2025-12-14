@@ -562,13 +562,10 @@ mod tests {
     }
 
     #[test]
-    fn test_from_str_empty_string() {
+    fn test_error_cases() {
         let result = Package::from_str("");
         assert!(result.is_err());
-    }
 
-    #[test]
-    fn test_from_str_just_equals() {
         let result = Package::from_str("=");
         assert!(result.is_err());
     }

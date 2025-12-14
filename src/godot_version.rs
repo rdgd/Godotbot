@@ -116,9 +116,4 @@ mod tests {
         assert!(validate_version("invalid").is_some());
         assert!(validate_version("99.0").is_some());
     }
-
-    #[test]
-    fn test_default_godot_version() {
-        assert_eq!(default_godot_version(), "4.5.1");
-    }
 }

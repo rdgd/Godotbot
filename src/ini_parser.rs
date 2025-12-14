@@ -191,18 +191,6 @@ pub fn strip_quotes(value: &str) -> &str {
     value.trim_matches('"').trim_matches('\'')
 }
 
-/// Helper function to ensure a value is quoted
-#[allow(dead_code)]
-pub fn ensure_quoted(value: &str) -> String {
-    if (value.starts_with('"') && value.ends_with('"'))
-        || (value.starts_with('\'') && value.ends_with('\''))
-    {
-        value.to_string()
-    } else {
-        format!("\"{}\"", value)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,12 +256,5 @@ key3 = value3
         assert_eq!(strip_quotes("\"hello\""), "hello");
         assert_eq!(strip_quotes("'hello'"), "hello");
         assert_eq!(strip_quotes("hello"), "hello");
-    }
-
-    #[test]
-    fn test_ensure_quoted() {
-        assert_eq!(ensure_quoted("hello"), "\"hello\"");
-        assert_eq!(ensure_quoted("\"hello\""), "\"hello\"");
-        assert_eq!(ensure_quoted("'hello'"), "'hello'");
     }
 }
