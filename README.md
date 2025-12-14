@@ -14,6 +14,7 @@ Godobot is a small ecosystem:
 
 I ended up spending more effort than I originally expected, but it was fun, it solves a need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
+The following contents document how to use the CLI and the Botfile. For documentation on how to use the module loader in your source code please see here [please see here](godot/README.md).
 ## Table of Contents
 - [Installation](#installation)
   - [From Binary Release](#from-binary-release-recommended)
