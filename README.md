@@ -4,7 +4,7 @@
 
 [![Discord](https://dcbadge.limes.pink/api/server/GJ7a63Mqmv)](https://discord.gg/GJ7a63Mqmv)
 
-GDScript has been missing ergonomic tools for package management and module importing, until now! 
+For me, GDScript has been missing ergonomic tools for package management and module importing in a certain way that I'm both accustomed to and like in my experience with other languages, until now! 
 It's your friendly helper robot for managing Godot projects - it's Godotbot!
 
 Godobot is a small ecosystem:
@@ -12,7 +12,7 @@ Godobot is a small ecosystem:
 - Module loader for GDScript 
 - Godot GUI interface plugin for the Godotbot CLI
 
-I ended up spending more effort than I originally expected, but it was fun, it solves a big need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
+I ended up spending more effort than I originally expected, but it was fun, it solves a need for me, and helped me learn more about Rust -- I hope it's useful to some of you as well. Happy coding and have fun making games!
 
 ## Table of Contents
 - [Installation](#installation)
@@ -70,7 +70,7 @@ sudo bot install-completions
 ```
 
 # How to use
-Godotbot is driven by the `Botfile` in your project. When a `Botfile` is detected in a project which you depend on, it also leverages that file to install transitive dependencies as well as register any paths defined, which can make requiring packages more nominally simple.  
+Godotbot is driven by the `Botfile` in your project. 
 
 1. Run command `bot init`. This will generate a Botfile in your current directory. You may also pass it a project name like `bot init my-proj`. If you do this, Godotbot will set up a project in a directory of that name.
 2. Add your dependencies to the `Botfile` file manually or use the command `bot add ${github-username/repo-name} ${valid-tag}`
