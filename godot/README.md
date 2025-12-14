@@ -106,14 +106,3 @@ This generates file paths:
 - `addon-name/player` → `scenes/player.tscn`
 
 Path keys are derived from filenames. Extensions are included only when needed to resolve ambiguity. Botfile paths override auto-discovered files.
-
-## Editor UI Commands
-
-| Command | Function | Requires Botfile |
-|---------|----------|------------------|
-| init | Create new Botfile | No |
-| install | Install all dependencies | Yes |
-| clean | Clear bot cache | Yes |
-| add | Add dependency via CLI | Yes |
-| config | Set/get GitHub token | No |
-
