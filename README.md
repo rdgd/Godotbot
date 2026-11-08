@@ -222,12 +222,16 @@ Running `bot install` will result in
 addons
   |- godotbot/ # automatically added. core to the ecosystem.
   |- dialogic/
-  |- phantom-camera/
+  |- phantom_camera/
   |- gdfn/
 project-gd-script.gd
 main-scene.tscn
 Botfile
 ```
+
+Each addon lands in the folder name it ships with, which can differ from the repository name (`phantom-camera` installs to `phantom_camera/`). That keeps the addon's own `res://` paths working.
+
+`bot install` also removes addons it installed earlier that nothing in the Botfile needs anymore, and clears out a package's old files before installing a new version. It only touches folders it installed itself, so addons you added through the Asset Library or by hand are left alone. If any package fails to download, nothing is removed.
 
 ### `bot list`
 Display all dependencies from the Botfile and their installation status.
@@ -245,6 +249,8 @@ Remove a dependency from the Botfile.
 bot remove dialogic-godot/dialogic
 bot remove ramokz/phantom-camera --keep  # Keep addon files
 ```
+
+If another installed package still depends on the one you remove, its files stay.
 
 ### `bot verify`
 Verify all Botfile dependencies exist on GitHub.

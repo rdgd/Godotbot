@@ -22,13 +22,16 @@ Add a dependency to the Botfile. The version should be a git tag (e.g., v1.0.0).
 Download and install all dependencies listed in the Botfile. Resolves transitive
 dependencies automatically, downloads packages in parallel, and uses cache at
 ~/.bot/cache for faster subsequent installs. Skips nested addons/ and .godot/
-directories during extraction.
+directories during extraction. Also removes addons it installed earlier that are
+no longer needed, and old files from a package's previous version. Addons it did
+not install are never touched, and nothing is removed if any package fails.
 .TP
 .B list
 Display all dependencies from the Botfile with their installation status.
 .TP
 .B remove <author/project> [\-\-keep]
-Remove a dependency from the Botfile. By default also deletes the addon files.
+Remove a dependency from the Botfile. By default also deletes the addon files,
+unless another installed package still depends on it.
 Use --keep flag to preserve installed files.
 .TP
 .B verify

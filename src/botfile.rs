@@ -688,11 +688,25 @@ pub fn remove(args: Vec<String>) -> Result<(), BotfileError> {
 
     crate::logger::success(&format!("Removed {} from Botfile", package_spec));
 
-    if !keep_files {
-        let package = parse_dependencies(&content)
-            .into_iter()
-            .find(|p| format!("{}/{}", p.author, p.name) == *package_spec);
+    let all_direct = parse_dependencies(&content);
+    let package = all_direct
+        .iter()
+        .find(|p| format!("{}/{}", p.author, p.name) == *package_spec)
+        .cloned();
+    let dependents = match &package {
+        Some(p) => {
+            let others: Vec<Package> = all_direct.iter().filter(|o| *o != p).cloned().collect();
+            installed_dependents(p, &others)
+        }
+        None => vec![],
+    };
 
+    if !keep_files && !dependents.is_empty() {
+        crate::logger::info(&format!(
+            "Keeping addon files: still needed by {}",
+            dependents.join(", ")
+        ));
+    } else if !keep_files {
         let installed_dir = match &package {
             Some(p) => p.find_installed_dir().map_err(|e| BotfileError::IoError {
                 context: "Failed to look up installed addon".to_string(),
@@ -751,6 +765,32 @@ pub fn remove(args: Vec<String>) -> Result<(), BotfileError> {
     }
 
     Ok(())
+}
+
+/// Packages reachable from `roots` (through installed Botfiles) that depend on `target`
+fn installed_dependents(target: &Package, roots: &[Package]) -> Vec<String> {
+    let mut dependents = Vec::new();
+    let mut visited = std::collections::HashSet::new();
+    let mut queue: Vec<Package> = roots.to_vec();
+
+    while let Some(pkg) = queue.pop() {
+        let id = format!("{}/{}", pkg.author, pkg.name);
+        if !visited.insert(id.clone()) {
+            continue;
+        }
+        for dep in pkg.read_dependencies().unwrap_or_default() {
+            if dep.author == target.author && dep.name == target.name {
+                if !dependents.contains(&id) {
+                    dependents.push(id.clone());
+                }
+            } else {
+                queue.push(dep);
+            }
+        }
+    }
+
+    dependents.sort();
+    dependents
 }
 
 pub fn list() -> Result<(), BotfileError> {
@@ -840,12 +880,13 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
 
     if direct_deps.is_empty() {
         crate::logger::info("No dependencies to install");
+        prune_unneeded_installs(&[])?;
         return Ok(());
     }
 
     crate::logger::info("Resolving dependencies...");
 
-    let all_deps = resolve_transitive_dependencies(&direct_deps)?;
+    let (all_deps, resolution_complete) = resolve_transitive_dependencies(&direct_deps)?;
     let total = all_deps.len();
     let transitive = total - direct_deps.len();
 
@@ -929,10 +970,45 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
 
     cleanup_legacy_installs(&installed, &current_plugins)?;
 
+    // Pruning relies on knowing the full dependency tree. If anything failed, a
+    // package's own dependencies may be missing from it, so leave everything in place.
+    if resolution_complete && success_count == total {
+        prune_unneeded_installs(&installed)?;
+    } else {
+        crate::logger::verbose("Skipping removal of unneeded addons: not every package resolved");
+    }
+
     crate::logger::success(&format!(
         "Installation complete! ({}/{} packages)",
         success_count, total
     ));
+    Ok(())
+}
+
+/// Remove addons bot installed that nothing in `keep` needs anymore, and their
+/// enabled-plugin entries.
+fn prune_unneeded_installs(keep: &[(&Package, std::path::PathBuf)]) -> Result<(), BotfileError> {
+    let addons_path = paths::mk_addons_path()?;
+    let removed =
+        crate::package::prune_unneeded_installs(Path::new(&addons_path), keep).map_err(|e| {
+            BotfileError::IoError {
+                context: "Failed to remove unneeded addons".to_string(),
+                source: e,
+            }
+        })?;
+
+    for dir in &removed {
+        crate::logger::info(&format!("Removed addons/{}/ (no longer needed)", dir));
+    }
+
+    let plugins: Vec<String> = removed
+        .iter()
+        .map(|dir| format!("res://addons/{}/plugin.cfg", dir))
+        .collect();
+    if let Err(e) = crate::godot_project::disable_plugins(&plugins) {
+        crate::logger::warning(&format!("Failed to disable removed plugins: {}", e));
+    }
+
     Ok(())
 }
 
@@ -956,6 +1032,13 @@ fn cleanup_legacy_installs(
     for dir in &cleanup.removed_dirs {
         crate::logger::info(&format!("Removed old install addons/{}/", dir));
     }
+    for dir in &cleanup.kept_dirs {
+        crate::logger::warning(&format!(
+            "addons/{}/ may be a leftover copy from an older bot version, but it doesn't \
+             match what was just installed, so it was left alone. Delete it if it's a duplicate.",
+            dir
+        ));
+    }
 
     match crate::godot_project::disable_plugins(&cleanup.stale_plugins) {
         Ok(removed) => {
@@ -978,19 +1061,27 @@ fn cleanup_legacy_installs(
 /// 4. Detect cycles using visited set
 /// 5. Handle version conflicts with "first wins" strategy
 ///
-/// Returns HashMap<name, Package> for deduplication by package name.
+/// Returns HashMap<name, Package> for deduplication by package name, and whether
+/// every package was downloaded and had its Botfile read (false means the tree may
+/// be missing dependencies).
 fn resolve_transitive_dependencies(
     direct_deps: &[Package],
-) -> Result<std::collections::HashMap<String, Package>, BotfileError> {
+) -> Result<(std::collections::HashMap<String, Package>, bool), BotfileError> {
     use std::collections::{HashMap, HashSet};
 
     let mut resolved = HashMap::new(); // name -> Package (final resolved set)
     let mut visited = HashSet::new(); // author/name (prevent re-processing)
     let mut queue = Vec::new(); // BFS queue
 
+    let mut complete = true;
+
     // Seed queue with direct dependencies
     for pkg in direct_deps {
         let key = pkg.name.clone();
+        if let Some(existing) = resolved.get(&key) {
+            warn_same_name(existing, pkg, "the Botfile");
+            continue;
+        }
         resolved.insert(key.clone(), pkg.clone());
         queue.push(pkg.clone());
     }
@@ -1009,6 +1100,7 @@ fn resolve_transitive_dependencies(
                 "Failed to download {}/{}: {}",
                 pkg.author, pkg.name, e
             ));
+            complete = false;
             continue;
         }
         if let Err(e) = pkg.extract() {
@@ -1016,6 +1108,7 @@ fn resolve_transitive_dependencies(
                 "Failed to extract {}/{}: {}",
                 pkg.author, pkg.name, e
             ));
+            complete = false;
             continue;
         }
 
@@ -1026,7 +1119,9 @@ fn resolve_transitive_dependencies(
 
                     // Version conflict detection
                     if let Some(existing) = resolved.get(&dep_key) {
-                        if existing.version != dep.version {
+                        if existing.author != dep.author {
+                            warn_same_name(existing, &dep, &format!("{}/{}", pkg.author, pkg.name));
+                        } else if existing.version != dep.version {
                             crate::logger::warning(&format!(
                                 "Version conflict for '{}': {} vs {} (from {})",
                                 dep_key, existing.version, dep.version, pkg.name
@@ -1049,11 +1144,21 @@ fn resolve_transitive_dependencies(
                     "Failed to read Botfile for {}/{}: {}",
                     pkg.author, pkg.name, e
                 ));
+                complete = false;
             }
         }
     }
 
-    Ok(resolved)
+    Ok((resolved, complete))
+}
+
+/// Two different packages share a name. Only one can be installed, because packages
+/// are tracked by name and would most likely land in the same addons/ directory.
+fn warn_same_name(kept: &Package, skipped: &Package, required_by: &str) {
+    crate::logger::warning(&format!(
+        "{}/{} (required by {}) has the same name as {}/{}; only {}/{} will be installed",
+        skipped.author, skipped.name, required_by, kept.author, kept.name, kept.author, kept.name
+    ));
 }
 
 #[cfg(test)]

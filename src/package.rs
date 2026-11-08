@@ -431,6 +431,7 @@ impl Package {
                 };
 
                 // Step 3: Move content from temp to final destination
+                self.clear_previous_install(&dest)?;
                 Self::move_content(&content_root, &dest)?;
                 self.write_install_marker(&dest)?;
 
@@ -455,6 +456,7 @@ impl Package {
                     src.display(),
                     dest.display()
                 ));
+                self.clear_previous_install(&dest)?;
                 Self::copy_dir_recursive(src, &dest)?;
                 self.write_install_marker(&dest)?;
 
@@ -491,6 +493,16 @@ impl Package {
 
     fn write_install_marker(&self, dir: &Path) -> io::Result<()> {
         fs::write(dir.join(INSTALL_MARKER), format!("{}\n", self.marker_id()))
+    }
+
+    /// Delete `dest` before reinstalling if bot installed this package there, so files
+    /// dropped by a newer version don't linger. Directories without our marker (e.g.
+    /// from the Asset Library) are left alone and installed over as before.
+    fn clear_previous_install(&self, dest: &Path) -> io::Result<()> {
+        if read_marker(dest).as_deref() == Some(self.marker_id().as_str()) {
+            fs::remove_dir_all(dest)?;
+        }
+        Ok(())
     }
 
     /// Find the addons/ directory this package is installed in. The install dir is
@@ -557,6 +569,12 @@ impl Package {
 /// Dotfiles are ignored by Godot's filesystem and exports.
 const INSTALL_MARKER: &str = ".bot-package";
 
+fn read_marker(dir: &Path) -> Option<String> {
+    fs::read_to_string(dir.join(INSTALL_MARKER))
+        .ok()
+        .map(|s| s.trim().to_string())
+}
+
 fn names_match(dir_name: &str, package_name: &str) -> bool {
     let normalize = |s: &str| s.to_lowercase().replace('-', "_");
     normalize(dir_name) == normalize(package_name)
@@ -604,8 +622,69 @@ fn find_installed_dir_in(addons_dir: &Path, package: &Package) -> io::Result<Opt
 pub struct LegacyCleanup {
     /// Directory names removed from addons/
     pub removed_dirs: Vec<String>,
+    /// Old-style directory names left in place because they could not be confirmed
+    /// to be copies of the package (they may have been installed some other way)
+    pub kept_dirs: Vec<String>,
     /// `res://` plugin.cfg paths that should no longer be enabled
     pub stale_plugins: Vec<String>,
+}
+
+fn dir_names(dir: &Path) -> Vec<String> {
+    fs::read_dir(dir)
+        .map(|entries| {
+            entries
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The `name=` value from a plugin.cfg's [plugin] section
+fn plugin_cfg_name(dir: &Path) -> Option<String> {
+    let content = fs::read_to_string(dir.join("plugin.cfg")).ok()?;
+    let ini = crate::ini_parser::IniFile::parse(&content);
+    let name = crate::ini_parser::strip_quotes(ini.get_value("plugin", "name")?).trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+/// Relative paths of all .gd files under `dir`
+fn gd_files(dir: &Path) -> Vec<PathBuf> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.filter_map(|e| e.ok()) {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, out);
+            } else if path.extension().is_some_and(|e| e == "gd")
+                && let Ok(rel) = path.strip_prefix(root)
+            {
+                out.push(rel.to_path_buf());
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out
+}
+
+/// Whether `candidate` looks like another copy of the addon installed at `installed`:
+/// same plugin name, or (for addons without a plugin.cfg) mostly the same scripts.
+fn is_copy_of(candidate: &Path, installed: &Path) -> bool {
+    if let (Some(a), Some(b)) = (plugin_cfg_name(candidate), plugin_cfg_name(installed)) {
+        return a == b;
+    }
+    let scripts = gd_files(candidate);
+    if scripts.is_empty() {
+        return false;
+    }
+    let shared = scripts
+        .iter()
+        .filter(|rel| installed.join(rel).is_file())
+        .count();
+    shared * 5 >= scripts.len() * 4
 }
 
 fn same_dir(a: &Path, b: &Path) -> bool {
@@ -629,8 +708,10 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 /// Remove addon directories left behind by older bot versions, which installed
 /// packages under their package name (lowercased) instead of the addon's own
 /// directory name. Only the exact names an older version could have produced are
-/// considered, and a directory that any package in `installed` now lives in is
-/// never removed, nor is the godotbot addon.
+/// considered. Such a directory is removed only when it is confirmed to be another
+/// copy of the addon just installed; anything else (for example an addon installed
+/// from the Asset Library) is kept and reported. A directory that any package in
+/// `installed` now lives in is never removed, nor is the godotbot addon.
 ///
 /// `installed` pairs each package with the directory it was just extracted to.
 /// `current_plugins` are the `res://` plugin.cfg paths that are now valid.
@@ -642,35 +723,80 @@ pub fn cleanup_legacy_installs(
     let mut protected: Vec<PathBuf> = installed.iter().map(|(_, dir)| dir.clone()).collect();
     protected.push(addons_path.join("godotbot"));
 
-    // Exact (case-sensitive) names of protected dirs; res:// paths are case-sensitive
-    // in exported games even where the filesystem is not.
+    // Exact (case-sensitive) names; res:// paths are case-sensitive in exported games
+    // even where the filesystem is not.
     let protected_names: Vec<String> = protected
         .iter()
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
+    let existing = dir_names(addons_path);
 
     let mut result = LegacyCleanup::default();
 
-    for (package, _) in installed {
+    for (package, install_dir) in installed {
         for name in package.legacy_dir_names() {
             let plugin = format!("res://addons/{}/plugin.cfg", name);
-            if !current_plugins.contains(&plugin)
-                && !protected_names.contains(&name)
-                && !result.stale_plugins.contains(&plugin)
-            {
-                result.stale_plugins.push(plugin);
-            }
-
-            let candidate = addons_path.join(&name);
-            if !candidate.is_dir() || protected.iter().any(|p| same_dir(&candidate, p)) {
+            if protected_names.contains(&name) || current_plugins.contains(&plugin) {
                 continue;
             }
-            fs::remove_dir_all(&candidate)?;
-            result.removed_dirs.push(name);
+
+            if existing.contains(&name) {
+                let candidate = addons_path.join(&name);
+                if !candidate.is_dir() || protected.iter().any(|p| same_dir(&candidate, p)) {
+                    continue;
+                }
+                let ours = match read_marker(&candidate) {
+                    Some(id) => id == package.marker_id(),
+                    None => is_copy_of(&candidate, install_dir),
+                };
+                if !ours {
+                    if !result.kept_dirs.contains(&name) {
+                        result.kept_dirs.push(name);
+                    }
+                    continue;
+                }
+                fs::remove_dir_all(&candidate)?;
+                result.removed_dirs.push(name);
+            }
+
+            if !result.stale_plugins.contains(&plugin) {
+                result.stale_plugins.push(plugin);
+            }
         }
     }
 
     Ok(result)
+}
+
+/// Remove directories bot installed (they carry its marker) that no package in
+/// `keep` lives in anymore: dependencies nothing needs, or old locations of an addon
+/// whose directory name changed. Directories without the marker are never touched.
+/// Returns the names of the removed directories.
+pub fn prune_unneeded_installs(
+    addons_path: &Path,
+    keep: &[(&Package, PathBuf)],
+) -> io::Result<Vec<String>> {
+    let mut removed = Vec::new();
+
+    for name in dir_names(addons_path) {
+        let dir = addons_path.join(&name);
+        if !dir.is_dir() || name == "godotbot" {
+            continue;
+        }
+        let Some(id) = read_marker(&dir) else {
+            continue;
+        };
+        let needed = keep
+            .iter()
+            .any(|(pkg, install_dir)| pkg.marker_id() == id && same_dir(&dir, install_dir));
+        if !needed {
+            fs::remove_dir_all(&dir)?;
+            removed.push(name);
+        }
+    }
+
+    removed.sort();
+    Ok(removed)
 }
 
 #[cfg(test)]
@@ -688,12 +814,22 @@ mod tests {
         }
     }
 
+    fn make_addon(dir: &Path, plugin_name: &str) {
+        fs::create_dir_all(dir).unwrap();
+        fs::write(
+            dir.join("plugin.cfg"),
+            format!("[plugin]\nname=\"{}\"\nscript=\"plugin.gd\"\n", plugin_name),
+        )
+        .unwrap();
+        fs::write(dir.join("plugin.gd"), "@tool\nextends EditorPlugin\n").unwrap();
+    }
+
     #[test]
     fn test_cleanup_removes_dir_from_old_naming() {
         let tmp = tempfile::tempdir().unwrap();
         let addons = tmp.path();
-        fs::create_dir_all(addons.join("phantom-camera")).unwrap();
-        fs::create_dir_all(addons.join("phantom_camera")).unwrap();
+        make_addon(&addons.join("phantom-camera"), "Phantom Camera");
+        make_addon(&addons.join("phantom_camera"), "Phantom Camera");
 
         let pkg = github_pkg("phantom-camera");
         let installed = vec![(&pkg, addons.join("phantom_camera"))];
@@ -753,6 +889,113 @@ mod tests {
                 .stale_plugins
                 .contains(&"res://addons/foo/plugin.cfg".to_string())
         );
+    }
+
+    #[test]
+    fn test_cleanup_keeps_unrelated_dir_with_old_name() {
+        // e.g. something installed from the Asset Library that happens to use the name
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        make_addon(&addons.join("phantom-camera"), "Some Other Plugin");
+        make_addon(&addons.join("phantom_camera"), "Phantom Camera");
+
+        let pkg = github_pkg("phantom-camera");
+        let installed = vec![(&pkg, addons.join("phantom_camera"))];
+        let current = vec!["res://addons/phantom_camera/plugin.cfg".to_string()];
+
+        let result = cleanup_legacy_installs(addons, &installed, &current).unwrap();
+
+        assert!(result.removed_dirs.is_empty());
+        assert_eq!(result.kept_dirs, vec!["phantom-camera"]);
+        assert!(result.stale_plugins.is_empty());
+        assert!(addons.join("phantom-camera").exists());
+    }
+
+    #[test]
+    fn test_cleanup_matches_script_libraries_without_plugin_cfg() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        for dir in ["My-Lib", "my_lib"] {
+            fs::create_dir_all(addons.join(dir).join("src")).unwrap();
+            fs::write(addons.join(dir).join("src/core.gd"), "extends Node\n").unwrap();
+            fs::write(addons.join(dir).join("index.gd"), "extends Node\n").unwrap();
+        }
+
+        let pkg = github_pkg("My-Lib");
+        let installed = vec![(&pkg, addons.join("my_lib"))];
+
+        let result = cleanup_legacy_installs(addons, &installed, &[]).unwrap();
+
+        assert_eq!(result.removed_dirs, vec!["My-Lib"]);
+        assert!(addons.join("my_lib").exists());
+    }
+
+    // ===== prune_unneeded_installs() =====
+
+    #[test]
+    fn test_prune_removes_only_unneeded_marked_dirs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        let keep_pkg = github_pkg("kept");
+        let gone_pkg = github_pkg("gone");
+        for (pkg, dir) in [(&keep_pkg, "kept"), (&gone_pkg, "gone")] {
+            make_addon(&addons.join(dir), dir);
+            pkg.write_install_marker(&addons.join(dir)).unwrap();
+        }
+        make_addon(&addons.join("from_asset_library"), "Asset Library Addon");
+        make_addon(&addons.join("godotbot"), "Godotbot");
+
+        let keep = vec![(&keep_pkg, addons.join("kept"))];
+        let removed = prune_unneeded_installs(addons, &keep).unwrap();
+
+        assert_eq!(removed, vec!["gone"]);
+        assert!(addons.join("kept").exists());
+        assert!(addons.join("from_asset_library").exists());
+        assert!(addons.join("godotbot").exists());
+    }
+
+    #[test]
+    fn test_prune_removes_old_location_of_renamed_addon() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        let pkg = github_pkg("thing");
+        for dir in ["thing_v1_dir", "thing_v2_dir"] {
+            make_addon(&addons.join(dir), "Thing");
+            pkg.write_install_marker(&addons.join(dir)).unwrap();
+        }
+
+        let keep = vec![(&pkg, addons.join("thing_v2_dir"))];
+        let removed = prune_unneeded_installs(addons, &keep).unwrap();
+
+        assert_eq!(removed, vec!["thing_v1_dir"]);
+        assert!(addons.join("thing_v2_dir").exists());
+    }
+
+    // ===== clear_previous_install() =====
+
+    #[test]
+    fn test_clear_previous_install_only_clears_own_dir() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pkg = github_pkg("thing");
+
+        let ours = tmp.path().join("ours");
+        make_addon(&ours, "Thing");
+        pkg.write_install_marker(&ours).unwrap();
+        pkg.clear_previous_install(&ours).unwrap();
+        assert!(!ours.exists());
+
+        let unmarked = tmp.path().join("unmarked");
+        make_addon(&unmarked, "Thing");
+        pkg.clear_previous_install(&unmarked).unwrap();
+        assert!(unmarked.join("plugin.cfg").exists());
+
+        let other = tmp.path().join("other");
+        make_addon(&other, "Thing");
+        github_pkg("different")
+            .write_install_marker(&other)
+            .unwrap();
+        pkg.clear_previous_install(&other).unwrap();
+        assert!(other.join("plugin.cfg").exists());
     }
 
     // ===== find_installed_dir_in() =====
