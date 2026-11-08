@@ -156,11 +156,11 @@ impl std::fmt::Display for ProjectGodotEditor {
     }
 }
 
-fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
+fn parse_packed_string_array(value: &str) -> Vec<String> {
     let mut items = Vec::new();
 
-    if existing.starts_with("PackedStringArray(") {
-        let content = existing
+    if value.starts_with("PackedStringArray(") {
+        let content = value
             .trim_start_matches("PackedStringArray(")
             .trim_end_matches(')');
 
@@ -172,12 +172,10 @@ fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
         }
     }
 
-    for &new_item in new_items {
-        if !items.contains(&new_item.to_string()) {
-            items.push(new_item.to_string());
-        }
-    }
+    items
+}
 
+fn format_packed_string_array(items: &[String]) -> String {
     let items_str = items
         .iter()
         .map(|s| format!("\"{}\"", s))
@@ -185,6 +183,18 @@ fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
         .join(", ");
 
     format!("PackedStringArray({})", items_str)
+}
+
+fn merge_packed_string_array(existing: &str, new_items: &[&str]) -> String {
+    let mut items = parse_packed_string_array(existing);
+
+    for &new_item in new_items {
+        if !items.contains(&new_item.to_string()) {
+            items.push(new_item.to_string());
+        }
+    }
+
+    format_packed_string_array(&items)
 }
 
 pub fn ensure_project_godot(
@@ -300,4 +310,75 @@ pub fn enable_plugin(plugin_path: &str) -> Result<(), GodotProjectError> {
     })?;
 
     Ok(())
+}
+
+/// Return `existing` without the items in `to_remove`, plus the items that were removed.
+fn remove_from_packed_string_array(existing: &str, to_remove: &[String]) -> (String, Vec<String>) {
+    let (removed, kept): (Vec<String>, Vec<String>) = parse_packed_string_array(existing)
+        .into_iter()
+        .partition(|item| to_remove.contains(item));
+    (format_packed_string_array(&kept), removed)
+}
+
+/// Remove `res://` plugin paths from editor_plugins/enabled in project.godot.
+/// Returns the paths that were actually removed. A missing project.godot is not an error.
+pub fn disable_plugins(plugin_paths: &[String]) -> Result<Vec<String>, GodotProjectError> {
+    let project_path = "project.godot";
+
+    if plugin_paths.is_empty() || !Path::new(project_path).exists() {
+        return Ok(vec![]);
+    }
+
+    let content = fs::read_to_string(project_path).map_err(|e| GodotProjectError::IoError {
+        context: format!("Failed to read project.godot at '{}'", project_path),
+        source: e,
+    })?;
+
+    let mut project = ProjectGodotEditor::parse(&content);
+
+    let Some(existing) = project.get_value("editor_plugins", "enabled") else {
+        return Ok(vec![]);
+    };
+
+    let (new_value, removed) = remove_from_packed_string_array(&existing, plugin_paths);
+    if removed.is_empty() {
+        return Ok(vec![]);
+    }
+
+    project.set_value("editor_plugins", "enabled", &new_value);
+
+    fs::write(project_path, project.to_string()).map_err(|e| GodotProjectError::IoError {
+        context: format!("Failed to write project.godot at '{}'", project_path),
+        source: e,
+    })?;
+
+    Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_remove_from_packed_string_array() {
+        let existing = r#"PackedStringArray("res://addons/godotbot/plugin.cfg", "res://addons/Gut/plugin.cfg", "res://addons/gut/plugin.cfg")"#;
+        let (value, removed) =
+            remove_from_packed_string_array(existing, &["res://addons/Gut/plugin.cfg".to_string()]);
+
+        assert_eq!(
+            value,
+            r#"PackedStringArray("res://addons/godotbot/plugin.cfg", "res://addons/gut/plugin.cfg")"#
+        );
+        assert_eq!(removed, vec!["res://addons/Gut/plugin.cfg"]);
+    }
+
+    #[test]
+    fn test_remove_from_packed_string_array_nothing_matches() {
+        let existing = r#"PackedStringArray("res://addons/godotbot/plugin.cfg")"#;
+        let (value, removed) =
+            remove_from_packed_string_array(existing, &["res://addons/x/plugin.cfg".to_string()]);
+
+        assert_eq!(value, existing);
+        assert!(removed.is_empty());
+    }
 }

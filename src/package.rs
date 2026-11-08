@@ -379,7 +379,8 @@ impl Package {
         Ok(())
     }
 
-    pub fn extract(&self) -> io::Result<()> {
+    /// Extract the package into addons/ and return the directory it was installed to.
+    pub fn extract(&self) -> io::Result<PathBuf> {
         match &self.source {
             PackageSource::GitHub => {
                 let filename = self
@@ -431,8 +432,9 @@ impl Package {
 
                 // Step 3: Move content from temp to final destination
                 Self::move_content(&content_root, &dest)?;
+                self.write_install_marker(&dest)?;
 
-                Ok(())
+                Ok(dest)
             }
             PackageSource::Local { path, .. } => {
                 let src = Path::new(path);
@@ -454,55 +456,63 @@ impl Package {
                     dest.display()
                 ));
                 Self::copy_dir_recursive(src, &dest)?;
+                self.write_install_marker(&dest)?;
 
-                Ok(())
+                Ok(dest)
             }
         }
     }
 
+    /// Directory names that bot versions up to 0.0.29 installed this package under:
+    /// the package name, and the package name lowercased.
+    pub(crate) fn legacy_dir_names(&self) -> Vec<String> {
+        let mut names = vec![self.name.clone()];
+        let lower = self.name.to_lowercase();
+        if lower != self.name {
+            names.push(lower);
+        }
+        names
+    }
+
     fn botfile_path(&self) -> Result<PathBuf, io::Error> {
+        if let Some(dir) = self.find_installed_dir()? {
+            return Ok(dir.join("Botfile"));
+        }
         let dirname = self
             .mk_dirname()
             .map_err(|e| io::Error::other(e.to_string()))?;
         Ok(PathBuf::from(dirname).join("Botfile"))
     }
 
+    /// Identifier stored in an install's marker file
+    fn marker_id(&self) -> String {
+        format!("{}/{}", self.author, self.name)
+    }
+
+    fn write_install_marker(&self, dir: &Path) -> io::Result<()> {
+        fs::write(dir.join(INSTALL_MARKER), format!("{}\n", self.marker_id()))
+    }
+
+    /// Find the addons/ directory this package is installed in. The install dir is
+    /// named after the addon's own directory, which can differ from the package name.
+    pub fn find_installed_dir(&self) -> io::Result<Option<PathBuf>> {
+        let addons_path = paths::mk_addons_path().map_err(|e| io::Error::other(e.to_string()))?;
+        find_installed_dir_in(Path::new(&addons_path), self)
+    }
+
     /// Check if package has a plugin.cfg file and return its path relative to project root
     pub fn plugin_config_path(&self) -> io::Result<Option<String>> {
-        // Find the actual installed directory name (may differ from package name)
-        let addons_path = paths::mk_addons_path().map_err(|e| io::Error::other(e.to_string()))?;
-        let addons_dir = PathBuf::from(&addons_path);
-
-        // Look for directories that might match this package (case-insensitive)
-        if let Ok(entries) = fs::read_dir(&addons_dir) {
-            for entry in entries.filter_map(|e| e.ok()) {
-                if let Ok(file_type) = entry.file_type()
-                    && file_type.is_dir()
-                {
-                    let dir_name = entry.file_name();
-                    let dir_name_str = dir_name.to_string_lossy();
-
-                    // Check if this directory matches our package name (case-insensitive)
-                    if dir_name_str.eq_ignore_ascii_case(&self.name)
-                        || dir_name_str
-                            .replace('-', "_")
-                            .eq_ignore_ascii_case(&self.name.replace('-', "_"))
-                        || dir_name_str
-                            .replace('_', "-")
-                            .eq_ignore_ascii_case(&self.name.replace('_', "-"))
-                    {
-                        let plugin_cfg = entry.path().join("plugin.cfg");
-                        if plugin_cfg.exists() {
-                            // Use the actual directory name found on disk
-                            let relative = format!("addons/{}/plugin.cfg", dir_name_str);
-                            return Ok(Some(relative));
-                        }
-                    }
-                }
-            }
+        let Some(dir) = self.find_installed_dir()? else {
+            return Ok(None);
+        };
+        if !dir.join("plugin.cfg").exists() {
+            return Ok(None);
         }
-
-        Ok(None)
+        let dir_name = dir
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        Ok(Some(format!("addons/{}/plugin.cfg", dir_name)))
     }
 
     pub fn read_dependencies(&self) -> io::Result<Vec<Package>> {
@@ -543,9 +553,279 @@ impl Package {
     }
 }
 
+/// File written into each install dir recording which package it belongs to.
+/// Dotfiles are ignored by Godot's filesystem and exports.
+const INSTALL_MARKER: &str = ".bot-package";
+
+fn names_match(dir_name: &str, package_name: &str) -> bool {
+    let normalize = |s: &str| s.to_lowercase().replace('-', "_");
+    normalize(dir_name) == normalize(package_name)
+}
+
+fn find_installed_dir_in(addons_dir: &Path, package: &Package) -> io::Result<Option<PathBuf>> {
+    if !addons_dir.is_dir() {
+        return Ok(None);
+    }
+
+    let id = package.marker_id();
+    let mut unmarked_match = None;
+
+    for entry in fs::read_dir(addons_dir)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_dir() {
+            continue;
+        }
+        let path = entry.path();
+
+        match fs::read_to_string(path.join(INSTALL_MARKER)) {
+            Ok(marker) => {
+                if marker.trim() == id {
+                    return Ok(Some(path));
+                }
+                // Belongs to another package, even if the name looks similar
+            }
+            Err(_) => {
+                // Installed before markers existed: fall back to matching by name.
+                // Prefer an exact name over a case- or separator-insensitive one.
+                let dir_name = entry.file_name().to_string_lossy().into_owned();
+                let exact = dir_name == package.name;
+                if exact || (unmarked_match.is_none() && names_match(&dir_name, &package.name)) {
+                    unmarked_match = Some(path);
+                }
+            }
+        }
+    }
+
+    Ok(unmarked_match)
+}
+
+/// Result of [`cleanup_legacy_installs`].
+#[derive(Debug, Default, PartialEq)]
+pub struct LegacyCleanup {
+    /// Directory names removed from addons/
+    pub removed_dirs: Vec<String>,
+    /// `res://` plugin.cfg paths that should no longer be enabled
+    pub stale_plugins: Vec<String>,
+}
+
+fn same_dir(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::metadata(a), fs::metadata(b)) {
+            (Ok(ma), Ok(mb)) => ma.dev() == mb.dev() && ma.ino() == mb.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        match (fs::canonicalize(a), fs::canonicalize(b)) {
+            (Ok(ca), Ok(cb)) => ca == cb,
+            _ => false,
+        }
+    }
+}
+
+/// Remove addon directories left behind by older bot versions, which installed
+/// packages under their package name (lowercased) instead of the addon's own
+/// directory name. Only the exact names an older version could have produced are
+/// considered, and a directory that any package in `installed` now lives in is
+/// never removed, nor is the godotbot addon.
+///
+/// `installed` pairs each package with the directory it was just extracted to.
+/// `current_plugins` are the `res://` plugin.cfg paths that are now valid.
+pub fn cleanup_legacy_installs(
+    addons_path: &Path,
+    installed: &[(&Package, PathBuf)],
+    current_plugins: &[String],
+) -> io::Result<LegacyCleanup> {
+    let mut protected: Vec<PathBuf> = installed.iter().map(|(_, dir)| dir.clone()).collect();
+    protected.push(addons_path.join("godotbot"));
+
+    // Exact (case-sensitive) names of protected dirs; res:// paths are case-sensitive
+    // in exported games even where the filesystem is not.
+    let protected_names: Vec<String> = protected
+        .iter()
+        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+
+    let mut result = LegacyCleanup::default();
+
+    for (package, _) in installed {
+        for name in package.legacy_dir_names() {
+            let plugin = format!("res://addons/{}/plugin.cfg", name);
+            if !current_plugins.contains(&plugin)
+                && !protected_names.contains(&name)
+                && !result.stale_plugins.contains(&plugin)
+            {
+                result.stale_plugins.push(plugin);
+            }
+
+            let candidate = addons_path.join(&name);
+            if !candidate.is_dir() || protected.iter().any(|p| same_dir(&candidate, p)) {
+                continue;
+            }
+            fs::remove_dir_all(&candidate)?;
+            result.removed_dirs.push(name);
+        }
+    }
+
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ===== cleanup_legacy_installs() =====
+
+    fn github_pkg(name: &str) -> Package {
+        Package {
+            author: "someone".to_string(),
+            name: name.to_string(),
+            version: "v1.0.0".to_string(),
+            source: PackageSource::GitHub,
+        }
+    }
+
+    #[test]
+    fn test_cleanup_removes_dir_from_old_naming() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        fs::create_dir_all(addons.join("phantom-camera")).unwrap();
+        fs::create_dir_all(addons.join("phantom_camera")).unwrap();
+
+        let pkg = github_pkg("phantom-camera");
+        let installed = vec![(&pkg, addons.join("phantom_camera"))];
+        let current = vec!["res://addons/phantom_camera/plugin.cfg".to_string()];
+
+        let result = cleanup_legacy_installs(addons, &installed, &current).unwrap();
+
+        assert_eq!(result.removed_dirs, vec!["phantom-camera"]);
+        assert_eq!(
+            result.stale_plugins,
+            vec!["res://addons/phantom-camera/plugin.cfg"]
+        );
+        assert!(!addons.join("phantom-camera").exists());
+        assert!(addons.join("phantom_camera").exists());
+    }
+
+    #[test]
+    fn test_cleanup_keeps_dir_that_is_the_current_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        fs::create_dir_all(addons.join("gut")).unwrap();
+
+        let pkg = github_pkg("Gut");
+        let installed = vec![(&pkg, addons.join("gut"))];
+        let current = vec!["res://addons/gut/plugin.cfg".to_string()];
+
+        let result = cleanup_legacy_installs(addons, &installed, &current).unwrap();
+
+        assert!(result.removed_dirs.is_empty());
+        assert!(addons.join("gut").exists());
+        // The mis-cased entry written by older versions is stale; the current one is not
+        assert_eq!(result.stale_plugins, vec!["res://addons/Gut/plugin.cfg"]);
+    }
+
+    #[test]
+    fn test_cleanup_never_removes_another_packages_install() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        // Package "foo" ships addons/bar; package "baz" ships addons/foo
+        fs::create_dir_all(addons.join("bar")).unwrap();
+        fs::create_dir_all(addons.join("foo")).unwrap();
+
+        let foo = github_pkg("foo");
+        let baz = github_pkg("baz");
+        let installed = vec![(&foo, addons.join("bar")), (&baz, addons.join("foo"))];
+        let current = vec![
+            "res://addons/bar/plugin.cfg".to_string(),
+            "res://addons/foo/plugin.cfg".to_string(),
+        ];
+
+        let result = cleanup_legacy_installs(addons, &installed, &current).unwrap();
+
+        assert!(result.removed_dirs.is_empty());
+        assert!(addons.join("foo").exists());
+        assert!(
+            !result
+                .stale_plugins
+                .contains(&"res://addons/foo/plugin.cfg".to_string())
+        );
+    }
+
+    // ===== find_installed_dir_in() =====
+
+    #[test]
+    fn test_find_installed_dir_by_marker() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        let pkg = github_pkg("godot-dialogue");
+        fs::create_dir_all(addons.join("dialogue")).unwrap();
+        pkg.write_install_marker(&addons.join("dialogue")).unwrap();
+
+        let found = find_installed_dir_in(addons, &pkg).unwrap();
+        assert_eq!(found, Some(addons.join("dialogue")));
+    }
+
+    #[test]
+    fn test_find_installed_dir_unmarked_falls_back_to_name() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        fs::create_dir_all(addons.join("phantom_camera")).unwrap();
+        fs::create_dir_all(addons.join("gut")).unwrap();
+
+        assert_eq!(
+            find_installed_dir_in(addons, &github_pkg("phantom-camera")).unwrap(),
+            Some(addons.join("phantom_camera"))
+        );
+        assert_eq!(
+            find_installed_dir_in(addons, &github_pkg("Gut")).unwrap(),
+            Some(addons.join("gut"))
+        );
+    }
+
+    #[test]
+    fn test_find_installed_dir_ignores_other_packages_marker() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        fs::create_dir_all(addons.join("gut")).unwrap();
+        github_pkg("other-gut-fork")
+            .write_install_marker(&addons.join("gut"))
+            .unwrap();
+
+        assert_eq!(
+            find_installed_dir_in(addons, &github_pkg("Gut")).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn test_find_installed_dir_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        assert_eq!(
+            find_installed_dir_in(&tmp.path().join("addons"), &github_pkg("x")).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn test_cleanup_never_removes_godotbot() {
+        let tmp = tempfile::tempdir().unwrap();
+        let addons = tmp.path();
+        fs::create_dir_all(addons.join("godotbot")).unwrap();
+        fs::create_dir_all(addons.join("godotbot_fork")).unwrap();
+
+        let pkg = github_pkg("godotbot");
+        let installed = vec![(&pkg, addons.join("godotbot_fork"))];
+
+        let result = cleanup_legacy_installs(addons, &installed, &[]).unwrap();
+
+        assert!(result.removed_dirs.is_empty());
+        assert!(addons.join("godotbot").exists());
+        assert!(result.stale_plugins.is_empty());
+    }
 
     // ===== Package::from_str() - GitHub format =====
 

@@ -689,15 +689,62 @@ pub fn remove(args: Vec<String>) -> Result<(), BotfileError> {
     crate::logger::success(&format!("Removed {} from Botfile", package_spec));
 
     if !keep_files {
-        let pkg_name = package_spec.split('/').next_back().unwrap_or(package_spec);
-        let addon_dir = format!("{}/{}", paths::mk_addons_path()?, pkg_name);
+        let package = parse_dependencies(&content)
+            .into_iter()
+            .find(|p| format!("{}/{}", p.author, p.name) == *package_spec);
 
-        if Path::new(&addon_dir).exists() {
+        let installed_dir = match &package {
+            Some(p) => p.find_installed_dir().map_err(|e| BotfileError::IoError {
+                context: "Failed to look up installed addon".to_string(),
+                source: e,
+            })?,
+            None => None,
+        };
+
+        if let (Some(package), Some(addon_dir)) = (package, installed_dir) {
+            let mut plugins: Vec<String> = package
+                .plugin_config_path()
+                .ok()
+                .flatten()
+                .map(|p| format!("res://{}", p))
+                .into_iter()
+                .collect();
+            let dir_name = addon_dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+
             fs::remove_dir_all(&addon_dir).map_err(|e| BotfileError::IoError {
-                context: format!("Failed to delete directory '{}'", addon_dir),
+                context: format!("Failed to delete directory '{}'", addon_dir.display()),
                 source: e,
             })?;
-            crate::logger::success(&format!("Deleted {} from addons/", pkg_name));
+            crate::logger::success(&format!("Deleted {} from addons/", dir_name));
+
+            // Entries older versions may have written under the package name, unless
+            // a directory with exactly that name still exists
+            let remaining: Vec<String> = fs::read_dir(paths::mk_addons_path()?)
+                .map(|entries| {
+                    entries
+                        .filter_map(|e| e.ok())
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
+                .unwrap_or_default();
+            for name in package.legacy_dir_names() {
+                let plugin = format!("res://addons/{}/plugin.cfg", name);
+                if !remaining.contains(&name) && !plugins.contains(&plugin) {
+                    plugins.push(plugin);
+                }
+            }
+
+            match crate::godot_project::disable_plugins(&plugins) {
+                Ok(removed) => {
+                    for plugin in removed {
+                        crate::logger::success(&format!("Disabled plugin {}", plugin));
+                    }
+                }
+                Err(e) => crate::logger::warning(&format!("Failed to disable plugins: {}", e)),
+            }
         }
     } else {
         crate::logger::info("Keeping addon files (--keep flag specified)");
@@ -734,8 +781,7 @@ pub fn list() -> Result<(), BotfileError> {
     let addons_exists = Path::new(&addons_path).exists();
 
     for package in &packages {
-        let addon_dir = format!("{}/{}", addons_path, package.name);
-        let installed = Path::new(&addon_dir).exists();
+        let installed = package.find_installed_dir().ok().flatten().is_some();
 
         if installed {
             println!(
@@ -828,20 +874,31 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
         .collect();
 
     let mut success_count = 0;
+    let mut installed = Vec::new();
+    let mut current_plugins = Vec::new();
     for result in download_results {
         match result {
             Ok(package) => {
-                if let Err(e) = package.extract() {
-                    crate::logger::error(&format!(
-                        "Failed to extract {}/{}: {}",
-                        package.author, package.name, e
-                    ));
-                    crate::logger::info("  Skipping this package...");
-                    continue;
+                let install_dir = match package.extract() {
+                    Ok(dir) => dir,
+                    Err(e) => {
+                        crate::logger::error(&format!(
+                            "Failed to extract {}/{}: {}",
+                            package.author, package.name, e
+                        ));
+                        crate::logger::info("  Skipping this package...");
+                        continue;
+                    }
+                };
+                installed.push((package, install_dir));
+
+                let plugin_path = package.plugin_config_path().ok().flatten();
+                if let Some(path) = &plugin_path {
+                    current_plugins.push(format!("res://{}", path));
                 }
 
                 // Auto-enable plugin if it has plugin.cfg and enable_plugins is true
-                if enable_plugins && let Ok(Some(plugin_path)) = package.plugin_config_path() {
+                if enable_plugins && let Some(plugin_path) = plugin_path {
                     if let Err(e) = crate::godot_project::enable_plugin(&plugin_path) {
                         crate::logger::warning(&format!(
                             "Failed to auto-enable plugin {}: {}",
@@ -870,10 +927,45 @@ pub fn install(args: Vec<String>) -> Result<(), BotfileError> {
         }
     }
 
+    cleanup_legacy_installs(&installed, &current_plugins)?;
+
     crate::logger::success(&format!(
         "Installation complete! ({}/{} packages)",
         success_count, total
     ));
+    Ok(())
+}
+
+/// Remove addon dirs and enabled-plugin entries left by bot <= 0.0.29, which named
+/// install dirs after the package instead of the addon's own directory.
+fn cleanup_legacy_installs(
+    installed: &[(&Package, std::path::PathBuf)],
+    current_plugins: &[String],
+) -> Result<(), BotfileError> {
+    let addons_path = paths::mk_addons_path()?;
+    let cleanup = crate::package::cleanup_legacy_installs(
+        Path::new(&addons_path),
+        installed,
+        current_plugins,
+    )
+    .map_err(|e| BotfileError::IoError {
+        context: "Failed to remove old addon directories".to_string(),
+        source: e,
+    })?;
+
+    for dir in &cleanup.removed_dirs {
+        crate::logger::info(&format!("Removed old install addons/{}/", dir));
+    }
+
+    match crate::godot_project::disable_plugins(&cleanup.stale_plugins) {
+        Ok(removed) => {
+            for plugin in removed {
+                crate::logger::info(&format!("Removed stale plugin entry {}", plugin));
+            }
+        }
+        Err(e) => crate::logger::warning(&format!("Failed to remove stale plugin entries: {}", e)),
+    }
+
     Ok(())
 }
 
