@@ -39,8 +39,8 @@ impl ProjectGodotEditor {
     fn find_key_in_section(&self, section_idx: usize, key: &str) -> Option<usize> {
         let key_prefix = format!("{}=", key);
 
-        for i in (section_idx + 1)..self.lines.len() {
-            let line = self.lines[i].trim();
+        for (i, line) in self.lines.iter().enumerate().skip(section_idx + 1) {
+            let line = line.trim();
 
             // Stop if we hit another section
             if line.starts_with('[') && line.ends_with(']') {
@@ -86,11 +86,10 @@ impl ProjectGodotEditor {
                 .unwrap_or(self.lines.len());
 
             // Look for existing key in root section
-            for i in 0..root_end {
-                let line = self.lines[i].trim();
-                if line.starts_with(&key_prefix) {
+            for line in self.lines.iter_mut().take(root_end) {
+                if line.trim().starts_with(&key_prefix) {
                     // Update existing key
-                    self.lines[i] = format!("{}={}", key, value);
+                    *line = format!("{}={}", key, value);
                     return;
                 }
             }
