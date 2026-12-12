@@ -12,35 +12,23 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 2  # Need at least 2 commits to compare
+          fetch-depth: 0  # Full history so existing tags are visible
           token: ${{ secrets.PAT_TOKEN }}
           submodules: false
 
-      - name: Check for version change
+      # Tag whenever the current version has no tag yet, rather than diffing
+      # against the previous commit, so a bump anywhere in a multi-commit push
+      # still gets tagged.
+      - name: Read version
         id: version_check
         run: |
-          # Get the version from the current commit
-          CURRENT_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
-
-          # Get the version from the previous commit
-          git checkout HEAD~1
-          PREVIOUS_VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
-          git checkout -
-
-          echo "Current version: $CURRENT_VERSION"
-          echo "Previous version: $PREVIOUS_VERSION"
-
-          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]; then
-            echo "Version changed from $PREVIOUS_VERSION to $CURRENT_VERSION"
-            echo "changed=true" >> $GITHUB_OUTPUT
-            echo "version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
-            echo "tag=v$CURRENT_VERSION" >> $GITHUB_OUTPUT
-          else
-            echo "No version change detected"
-            echo "changed=false" >> $GITHUB_OUTPUT
-          fi
+          VERSION=$(grep '^version = ' Cargo.toml | head -1 | sed 's/version = "\(.*\)"/\1/')
+          echo "Version: $VERSION"
+          echo "changed=true" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
 
       - name: Check if tag already exists
         if: steps.version_check.outputs.changed == 'true'
