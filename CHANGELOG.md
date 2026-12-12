@@ -7,15 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.0.30] - 2026-11-07
+## [0.0.30] - 2026-12-11
 
 ### Added
+- Images, audio, fonts and 3D models can be registered in a Botfile and loaded with `Bot.file()`.
+- Each installed addon gets a `.bot-package` marker, so `list`, `remove` and dependency lookups find the addon's real directory.
 
 ### Changed
+- **Breaking:** `Bot.FILES` and `Bot.FILE_PATHS` are removed. Use `Bot.file()`, `Bot.has_file()` and `Bot.get_file_path()` instead.
+- Addons install under their own directory name, which can differ from the package name. Upgrading removes files left under the old name, along with their stale plugin entries.
+- `install` clears a package's old files before reinstalling it, and removes addons it installed earlier that nothing depends on anymore. Only marked directories are touched, so Asset Library and hand-installed addons are left alone. Nothing is pruned if any package fails to resolve.
+- `remove` keeps an addon that another installed package still depends on, and disables the plugin entries of directories it deletes.
+- Project files are registered by path rather than preloaded, which avoids preload cycles with scripts that use `Bot`.
 
 ### Fixed
-Got bin builds for godot actually working. Required significant rearchitecture.
-### Removed
+- `Bot.file()` now works in exported games, where the editor plugin never runs. The registry is generated into `bot_registry_loader.gd` and loaded on first use.
+- Two packages from different authors with the same name now produce a warning instead of one being silently dropped.
+- Addons with a root `index.gd` and no Botfile no longer report a false path conflict.
+- Updated dependencies to clear RustSec advisories in rustls, rustls-webpki, serde_json, tar, h2 and others.
 
 ## [0.0.29] - 2025-12-14
 
