@@ -2,8 +2,8 @@ extends GutTest
 ## Unit tests for RegistryGenerator module
 ## Tests addon scanning, registry generation, and file watching
 
-const RegistryGenerator = preload("res://src/registry_generator.gd")
-const BotfileParser = preload("res://src/botfile_parser.gd")
+const RegistryGenerator = preload("res://addons/godotbot/registry_generator.gd")
+const BotfileParser = preload("res://addons/godotbot/botfile_parser.gd")
 
 var generator: RegistryGenerator
 var test_addon_dir: String
@@ -43,6 +43,10 @@ func _remove_directory_recursive(path: String):
 		dir.list_dir_end()
 		DirAccess.remove_absolute(path)
 
+func _handle_expected_errors():
+	for error in gut.error_tracker.get_errors_for_test():
+		error.handled = true
+
 func _create_test_file(path: String, content: String = ""):
 	var file = FileAccess.open(path, FileAccess.WRITE)
 	if file:
@@ -69,12 +73,19 @@ func test_is_preloadable_recognizes_shaders():
 	assert_true(generator._is_preloadable_file("shader.gdshader"))
 	assert_true(generator._is_preloadable_file("effect.shader"))
 
+## Test: _is_preloadable_file recognizes imported asset files
+func test_is_preloadable_recognizes_assets():
+	assert_true(generator._is_preloadable_file("image.png"))
+	assert_true(generator._is_preloadable_file("sfx/jump.wav"))
+	assert_true(generator._is_preloadable_file("fonts/body.ttf"))
+	assert_true(generator._is_preloadable_file("models/ship.glb"))
+
 ## Test: _is_preloadable_file rejects non-preloadable files
 func test_is_preloadable_rejects_non_preloadable():
 	assert_false(generator._is_preloadable_file("data.json"))
 	assert_false(generator._is_preloadable_file("config.ini"))
 	assert_false(generator._is_preloadable_file("readme.md"))
-	assert_false(generator._is_preloadable_file("image.png"))
+	assert_false(generator._is_preloadable_file("notes.txt"))
 
 ## Test: _get_preloadable_file_paths finds GDScript files
 func test_get_preloadable_finds_scripts():
@@ -166,6 +177,7 @@ func test_resolve_entrypoint_rejects_non_preloadable():
 	var result = generator._resolve_addon_entrypoint("test", test_addon_dir, botfile_data)
 
 	assert_eq(result, "", "Should reject non-preloadable entrypoint")
+	_handle_expected_errors()
 
 ## Test: _resolve_addon_entrypoint returns empty when no entry found
 func test_resolve_entrypoint_none_found():
@@ -264,6 +276,7 @@ func test_process_addon_detects_conflicts():
 
 	# Should still process, but with error
 	assert_true(all_paths.size() > 0)
+	_handle_expected_errors()
 
 ## Test: _process_addon warns on non-existent Botfile paths
 func test_process_addon_warns_nonexistent_path():
@@ -276,20 +289,40 @@ func test_process_addon_warns_nonexistent_path():
 	generator._process_addon("testaddon", test_addon_dir, all_paths)
 
 	assert_false(all_paths.has("testaddon/nonexistent"), "Should not register non-existent path")
+	_handle_expected_errors()
 
-## Test: cleanup removes file watcher timer
+## Test: cleanup releases the debounce timer
 func test_cleanup_removes_timer():
-	# Initialize with mock plugin
-	# Note: This test is limited without a real EditorPlugin
-	# We can only test that cleanup doesn't crash
-
-	generator.file_watcher_timer = Timer.new()
-	mock_plugin.add_child(generator.file_watcher_timer)
+	# Without a real EditorPlugin we can only check cleanup's own bookkeeping
+	generator.debounce_timer = Timer.new()
+	mock_plugin.add_child(generator.debounce_timer)
 
 	generator.cleanup()
 
-	# Timer should be queued for deletion
-	assert_null(generator.file_watcher_timer, "Should set timer to null")
+	assert_null(generator.debounce_timer, "Should set timer to null")
+
+## Test: the generated loader preloads addon files, and registers project files
+## by path only, since preloading them can create cycles with scripts that use Bot
+func test_write_registry_loader():
+	var loader_path = generator.REGISTRY_LOADER_PATH
+	var addon_script = "res://addons/godotbot/path_resolver.gd"
+	generator._write_registry_loader({
+		"somelib": "res://addons/somelib/index.gd",
+		"myproject/player": "res://scenes/player.gd",
+		"godotbot/internal": addon_script,
+	})
+
+	var content = FileAccess.get_file_as_string(loader_path)
+	DirAccess.remove_absolute(loader_path)
+
+	assert_string_contains(content, "\"somelib\": preload(\"res://addons/somelib/index.gd\")")
+	assert_string_contains(content, "\"myproject/player\": \"res://scenes/player.gd\"")
+	assert_false(content.contains("preload(\"res://scenes/player.gd\")"),
+		"Project files should not be preloaded")
+	assert_false(content.contains("preload(\"" + addon_script + "\")"),
+		"godotbot's own files should not be preloaded")
+	assert_string_contains(content, "static func get_files() -> Dictionary:")
+	assert_string_contains(content, "static func get_file_paths() -> Dictionary:")
 
 ## Test: EXCLUDED_DIRS constant is properly defined
 func test_excluded_dirs_defined():
@@ -303,7 +336,7 @@ func test_constants_defined():
 	assert_eq(generator.ADDONS_PATH, "res://addons/")
 	assert_eq(generator.PROJECT_ROOT, "res://")
 	assert_eq(generator.ROOT_BOTFILE_PATH, "res://Botfile")
-	assert_eq(generator.REGISTRY_PATH, "res://addons/godotbot/bot_registry.gd")
+	assert_eq(generator.REGISTRY_LOADER_PATH, "res://addons/godotbot/bot_registry_loader.gd")
 
 ## Test: BotfileParser and PathResolver are preloaded
 func test_dependencies_preloaded():

@@ -237,8 +237,8 @@ func _process_addon(addon_name: String, addon_path: String, all_paths: Dictionar
 
 	for require_path in scanned_paths.keys():
 		if all_paths.has(require_path):
-			if botfile_data.is_empty():
-				push_error("Bot file loader: Path conflict for '" + require_path + "'")
+			if botfile_data.is_empty() and all_paths[require_path] != scanned_paths[require_path]:
+				push_error("Bot file loader: Path conflict for '" + require_path + "': " + all_paths[require_path] + " vs " + scanned_paths[require_path])
 		else:
 			all_paths[require_path] = scanned_paths[require_path]
 
